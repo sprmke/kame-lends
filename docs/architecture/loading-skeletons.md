@@ -1,7 +1,7 @@
 # Loading skeletons
 
 **Status:** Current  
-**Updated:** 2026-11-23
+**Updated:** 2026-11-30
 
 Skeletons exist to keep the page shape stable while streamed data loads. They mirror the real layout at every breakpoint, then hand off to the real content without a different page structure.
 
@@ -22,7 +22,7 @@ Skeletons exist to keep the page shape stable while streamed data loads. They mi
 
 | Destination                                                                   | Skeleton                                                                                                                              |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `/dashboard`                                                                  | `DashboardSkeleton`                                                                                                                   |
+| `/dashboard`                                                                  | `DashboardSkeleton` (hero + quick add + activity + charts)                                                                            |
 | `/loans`, `/investments`, `/borrowed`, `/commissioned`, `/witnessed`          | `ListPageSkeleton` loan scope (header, scope tabs on `/loans`, summary cards, date range, toolbar, table below `lg` / timeline above) |
 | `/groups`                                                                     | `ListPageSkeleton variant="groups"`                                                                                                   |
 | `/{investors,borrowers,witnesses,debts,transactions}`                         | matching list variant                                                                                                                 |
@@ -39,31 +39,31 @@ Skeletons exist to keep the page shape stable while streamed data loads. They mi
 
 ### Shared primitives (`src/lib/components/common/page-skeletons/`)
 
-| File                                                             | Use                                                                                     |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `ListPageHeaderSkeleton`                                         | Page title, description, desktop actions                                                |
-| `ListPageFiltersSkeleton`                                        | Search, inline filters, view toggle, More Filters, Clear, date range, trailing controls |
-| `DataTableSkeleton`                                              | Column-weighted table rows, pill/numeric cells, row actions, inside/outside pagination  |
-| `ListCardSkeleton` / `CardGridSkeleton`                          | Borrower, investor, witness, debt, transaction, loan, and group cards                   |
-| `TimelineSkeleton`                                               | Loan timeline months, day markers, and movement rows                                    |
-| `CalendarSkeleton`                                               | Calendar header, week strip, month grid                                                 |
-| `SkeletonMetricCard` / `SkeletonMetricGrid`                      | `SummaryCard` metric rows                                                               |
-| `SkeletonMetricCell`                                             | `dashboard-metric-cell` grids (loan/debt summaries)                                     |
-| `ActivityCardsSkeleton`                                          | Dashboard and investor “needs attention” panels                                         |
-| `ContactInfoCardSkeleton`                                        | Borrower/witness contact card                                                           |
-| `DetailHeaderSkeleton`                                           | Page-level `DetailHeader`                                                               |
-| `DetailModalHeaderSkeleton`                                      | `ResponsiveModal` header with actions                                                   |
-| `LoanDetailSkeleton` -> page/modal                               | Loan summary, details, investors, witnesses                                             |
-| `InvestorDetailSkeleton`                                         | Tabs, 8 overview metric cards, activity cards (overview tab is the default)             |
-| `BorrowerDetailSkeleton` / `WitnessDetailSkeleton` -> page/modal | Header, contact card, metrics (borrower), loan rows                                     |
-| `DebtDetailSkeleton` -> page/modal                               | Bank loan summary cells and interest overview                                           |
-| `TransactionDetailSkeleton` -> page/modal                        | Detail card cells                                                                       |
-| `GroupDetailSkeleton`                                            | Hub header, tabs, summary, overview cards                                               |
-| `SigningPageSkeleton`                                            | Contract preview + signature + consent cards                                            |
-| `SettingsPageSkeleton`                                           | Account card plus manager cards                                                         |
-| `PartyProfileFormSkeleton`                                       | Contact details, ID/signature uploads, payment methods                                  |
-| `SkeletonField` / `SkeletonIdentity`                             | Field and identity row building blocks                                                  |
-| `SelectTriggerSkeleton`                                          | `SearchableSelect` while its options load                                               |
+| File                                                             | Use                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `ListPageHeaderSkeleton`                                         | Page title, description, desktop actions                                                                      |
+| `ListPageFiltersSkeleton`                                        | Search, inline filters, view toggle, More Filters, Clear, date range, trailing controls                       |
+| `DataTableSkeleton`                                              | Column-weighted table rows, pill/numeric cells, row actions, inside/outside pagination                        |
+| `ListCardSkeleton` / `CardGridSkeleton`                          | Parcelio cards: party (`PartyCardHeader` + `StatStrip`), loan (icon tile + amounts), group, debt, transaction |
+| `TimelineSkeleton`                                               | Loan timeline months, day markers, and movement rows                                                          |
+| `CalendarSkeleton`                                               | Calendar header, week strip, month grid                                                                       |
+| `SkeletonMetricCard` / `SkeletonMetricGrid`                      | `SummaryCard` metric tiles (icon, value, label, optional pill)                                                |
+| `SkeletonMetricCell`                                             | `dashboard-metric-cell` grids (loan/debt figures)                                                             |
+| `ActivityCardsSkeleton`                                          | Dashboard and investor “needs attention” panels                                                               |
+| `ContactInfoCardSkeleton`                                        | Borrower/witness contact card (tint hero + rows)                                                              |
+| `DetailHeaderSkeleton`                                           | Page-level `DetailHeader`                                                                                     |
+| `DetailModalHeaderSkeleton`                                      | `ResponsiveModal` header with actions                                                                         |
+| `LoanDetailSkeleton` -> page/modal                               | Orange balance hero, figures card, details, investors, witnesses                                              |
+| `InvestorDetailSkeleton`                                         | Tabs, 8 overview metric cards, activity cards (overview tab is the default)                                   |
+| `BorrowerDetailSkeleton` / `WitnessDetailSkeleton` -> page/modal | Header, contact card, metrics (borrower), `list-group` loan rows                                              |
+| `DebtDetailSkeleton` -> page/modal                               | Bank loan summary cells and interest overview                                                                 |
+| `TransactionDetailSkeleton` -> page/modal                        | Detail card cells                                                                                             |
+| `GroupDetailSkeleton`                                            | Hub header, tabs, summary, overview cards                                                                     |
+| `SigningPageSkeleton`                                            | Contract preview + signature + consent cards                                                                  |
+| `SettingsPageSkeleton`                                           | Orange account hero, chip nav, Workspace label, manager cards                                                 |
+| `PartyProfileFormSkeleton`                                       | Contact details, ID/signature uploads, payment methods                                                        |
+| `SkeletonField` / `SkeletonIdentity`                             | Field and identity row building blocks                                                                        |
+| `SelectTriggerSkeleton`                                          | `SearchableSelect` while its options load                                                                     |
 
 ### Inline loading states
 

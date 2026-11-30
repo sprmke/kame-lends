@@ -18,14 +18,16 @@
 
 <div class={cn(className)} aria-hidden="true">
 	{#each Array.from({ length: count }) as _, cardIndex (cardIndex)}
-		<Card.Root class="flex h-full flex-col overflow-hidden border-border/60">
-			<Card.Header class="space-y-0 pb-2">
+		<Card.Root class="flex h-full flex-col overflow-hidden">
+			<Card.Header class="space-y-0 pb-1">
 				<div class="flex items-center justify-between gap-2">
-					<div class="flex min-w-0 items-center gap-2">
-						<Skeleton class="h-4 w-24 max-w-[60%]" />
-						<Skeleton class="h-4 w-6 rounded-full" />
+					<div class="min-w-0 space-y-1">
+						<div class="flex min-w-0 items-center gap-2">
+							<Skeleton class="h-4 w-28 max-w-[70%]" />
+							<Skeleton class="h-5 w-7 rounded-full" />
+						</div>
 					</div>
-					<Skeleton class="icon-well-xs" />
+					<Skeleton class="h-3.5 w-12 shrink-0" />
 				</div>
 			</Card.Header>
 			<Card.Content class="min-w-0 flex-1">

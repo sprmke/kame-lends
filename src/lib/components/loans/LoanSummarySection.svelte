@@ -186,9 +186,9 @@
 				{#if onRecordPayment}
 					<Button
 						type="button"
-						variant="inverse"
+						variant="secondary"
 						size="lg"
-						class="w-full sm:w-auto"
+						class="w-full border-0 bg-white text-primary-strong shadow-[0_8px_18px_-10px_rgb(120_40_0/0.45)] hover:bg-white/90 sm:w-auto"
 						onclick={onRecordPayment}
 					>
 						Record payment

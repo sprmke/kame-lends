@@ -13,15 +13,16 @@ describe("DashboardSkeleton", () => {
   it("mirrors the full dashboard layout", () => {
     const { body } = render(DashboardSkeleton);
     const cards = body.match(/data-slot="card"/g) ?? [];
-    const summaryCount = 4;
     const activityCount = 4;
     const analyticsCount = SHOW_TRANSACTIONS_UI ? 2 : 1;
     const portfolioCount = 2;
-    expect(cards.length).toBe(
-      summaryCount + activityCount + analyticsCount + portfolioCount,
-    );
+    // Summary uses hero + quick actions (no metric cards) + activity cards.
+    expect(cards.length).toBe(activityCount + analyticsCount + portfolioCount);
     expect(body).toContain('aria-label="Loading dashboard"');
-    expect(body).toContain("grid-cols-2 lg:grid-cols-4");
+    expect(body).toContain("hero-orange");
+    expect(body).toContain("hero-glass");
+    expect(body).toContain("Quick add");
+    expect(body).toContain("surface-control");
     expect(body).toContain("md:grid-cols-2 md:gap-5 2xl:grid-cols-4");
     expect(body).toContain("lg:grid-cols-2");
   });
@@ -50,7 +51,8 @@ describe("ListPageSkeleton", () => {
       props: { variant: "borrowers", viewMode: "cards", ready: true },
     });
     expect(body).not.toContain("grow-[18]");
-    expect(body).toContain("dashboard-metric-cell");
+    expect(body).toContain("bg-muted/70");
+    expect(body).toContain("icon-tile");
   });
 
   it("uses the timeline branch for the resolved loan mobile view", () => {
@@ -80,6 +82,12 @@ describe("DetailPageSkeleton", () => {
     });
     expect(body).toContain('aria-label="Loading investor details"');
     expect(body).toContain("md:grid-cols-3");
+  });
+
+  it("renders loan detail hero placeholders", () => {
+    const { body } = render(DetailPageSkeleton, { props: { variant: "loan" } });
+    expect(body).toContain('aria-label="Loading loan details"');
+    expect(body).toContain("hero-orange");
   });
 });
 

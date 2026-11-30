@@ -12,7 +12,7 @@
 - Delete requires zero linked loans.
 - Desktop list quick-view uses the same content inside `BorrowerDetailModal`, including in-modal edit.
 
-- **Loading:** `BorrowerDetailSkeleton` mirrors the page header, contact card, six summary metrics, and loan rows. Inside `BorrowerDetailModal` the body skeleton omits the page header and sits under the dialog header. Edit mode uses `PartyProfileFormSkeleton` (header only when the form renders its own `FormHeader`).
+- **Loading:** `BorrowerDetailSkeleton` mirrors the page header, contact card, six summary metrics, and `list-group` loan rows. Inside `BorrowerDetailModal` the body skeleton omits the page header and sits under the dialog header. Edit mode uses `PartyProfileFormSkeleton` (header only when the form renders its own `FormHeader`).
 
 ## Permissions
 
