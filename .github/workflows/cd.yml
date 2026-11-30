@@ -10,7 +10,7 @@ name: CD
 #   VERCEL_PROJECT_ID  — from `vercel link` / project settings
 #
 # Optional:
-#   PRODUCTION_URL     — defaults to https://pawn-tracker.vercel.app (post-deploy smoke test)
+#   PRODUCTION_URL     — defaults to https://kamelends.vercel.app (post-deploy smoke test)
 #
 # Turn off competing Git Production deploys: vercel.json ignoreCommand skips main
 # production builds; this workflow is the only Production release path.
@@ -95,10 +95,10 @@ jobs:
         env:
           PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
         run: |
-          BASE="${PRODUCTION_URL:-https://pawn-tracker.vercel.app}"
+          BASE="${PRODUCTION_URL:-https://kamelends.vercel.app}"
           echo "GET ${BASE}/api/health"
           for attempt in 1 2 3 4 5; do
-            body="$(curl -fsS "${BASE}/api/health" || true)"
+            body="$(curl -fsSL "${BASE}/api/health" || true)"
             if echo "$body" | grep -q '"ok":true'; then
               echo "$body"
               exit 0
@@ -112,12 +112,12 @@ jobs:
         env:
           PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
         run: |
-          BASE="${PRODUCTION_URL:-https://pawn-tracker.vercel.app}"
-          curl -fsS -o /dev/null -w "%{http_code}" "${BASE}/signin" | grep -qE '200|304'
-          curl -fsS "${BASE}/api/pwa/version" | grep -q 'version\|disabled'
-          code="$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/e2e/session")"
+          BASE="${PRODUCTION_URL:-https://kamelends.vercel.app}"
+          curl -fsSL -o /dev/null -w "%{http_code}" "${BASE}/signin" | grep -qE '200|304'
+          curl -fsSL "${BASE}/api/pwa/version" | grep -q 'version\|disabled'
+          code="$(curl -sL -o /dev/null -w "%{http_code}" -X POST "${BASE}/api/e2e/session")"
           test "$code" = "404"
-          headers="$(curl -sI "${BASE}/signin")"
+          headers="$(curl -sIL "${BASE}/signin")"
           echo "$headers" | grep -qi "x-content-type-options: nosniff"
           echo "$headers" | grep -qi "strict-transport-security"
 
