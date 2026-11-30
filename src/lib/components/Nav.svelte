@@ -138,9 +138,13 @@
 			)}
 		>
 			{#if !isCollapsed}
-				<a href="/dashboard"
-					><Logo size="md" showIcon={true} gradient={true} animated={true} /></a
-				>
+				<Logo
+					size="md"
+					showIcon={true}
+					gradient={true}
+					animated={true}
+					href="/dashboard"
+				/>
 			{:else}
 				<a href="/dashboard" class="flex w-full justify-center" title="Dashboard">
 					<BrandIcon size="lg" />
@@ -252,7 +256,7 @@
 		<div
 			class="flex h-12 items-center justify-between px-3 lg:mx-auto lg:h-14 lg:max-w-7xl lg:px-6"
 		>
-			<a href="/"><Logo size="md" showIcon={true} compactIcon={true} /></a>
+			<Logo size="md" showIcon={true} compactIcon={true} />
 			<div class="flex items-center gap-2">
 				<ThemeToggle />
 				<Button href="/signin" size="sm" class="touch-target lg:h-8">Login</Button>

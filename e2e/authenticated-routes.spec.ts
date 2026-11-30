@@ -137,8 +137,8 @@ test("settings renders", async ({ page }) => {
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Backups", exact: true }),
-  ).toBeVisible();
+    page.locator('#settings-data [data-slot="card-title"]'),
+  ).toHaveText("Backups");
   await expect(
     page.getByRole("button", { name: "Download my data", exact: true }),
   ).toBeVisible();
