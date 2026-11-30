@@ -79,7 +79,7 @@
 </script>
 
 <div
-	class="absolute inset-x-2 bottom-full z-30 mb-1.5 overflow-hidden rounded-xl border border-border/70 bg-popover shadow-lg"
+	class="absolute inset-x-2 bottom-full z-30 mb-2 overflow-hidden rounded-2xl border border-border/70 bg-popover shadow-[var(--shadow-elevated-lg)] sm:inset-x-3"
 	role="listbox"
 	tabindex="-1"
 	aria-label="Pin a borrower, investor, or loan"
@@ -87,12 +87,14 @@
 		onKey(event);
 	}}
 >
-	<div class="flex items-center gap-1.5 border-b border-border/50 px-2.5 py-1.5 text-[10.5px] text-muted-foreground">
-		{#if loading}<Loader2 class="size-3 animate-spin" />{:else}<Search class="size-3" />{/if}
+	<div
+		class="flex min-h-10 items-center gap-2 border-b border-border/50 px-3 py-2 text-xs text-muted-foreground"
+	>
+		{#if loading}<Loader2 class="size-3.5 animate-spin" />{:else}<Search class="size-3.5" />{/if}
 		{loading ? 'Searching…' : results.length > 0 ? 'Pin to this question' : 'No match'}
 	</div>
 	{#if results.length > 0}
-		<ul class="max-h-56 overflow-y-auto py-1">
+		<ul class="max-h-60 overflow-y-auto py-1.5">
 			{#each results as pin, index (pin.type + String(pin.id))}
 				<li>
 					<button
@@ -100,14 +102,21 @@
 						role="option"
 						aria-selected={index === active}
 						class={[
-							'flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[12px]',
-							index === active ? 'bg-primary/10 text-primary-strong' : 'hover:bg-muted'
+							'flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm',
+							index === active
+								? 'bg-inverse font-semibold text-inverse-foreground'
+								: 'hover:bg-muted'
 						]}
 						onmouseenter={() => (active = index)}
 						onclick={() => onPick(pin)}
 					>
 						<span class="min-w-0 truncate font-medium">{pin.label}</span>
-						<span class="shrink-0 text-[10px] text-muted-foreground">{pin.type}</span>
+						<span
+							class={[
+								'shrink-0 text-xs',
+								index === active ? 'text-inverse-foreground/70' : 'text-muted-foreground'
+							]}>{pin.type}</span
+						>
 					</button>
 				</li>
 			{/each}

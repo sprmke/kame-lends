@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AssistantConversationDto } from '$lib/assistant/types';
+	import { cn } from '$lib/utils';
 	import { Check, MessageSquare, Pencil, Plus, Search, Trash2, X } from 'lucide-svelte';
 
 	interface Props {
@@ -11,6 +12,8 @@
 		onDelete: (id: string) => void;
 		onRename: (id: string, title: string) => void;
 		onClearAll: () => void;
+		/** Shown when this list is an overlay drawer (panel / phone). */
+		onClose?: () => void;
 	}
 
 	let {
@@ -21,7 +24,8 @@
 		onNew,
 		onDelete,
 		onRename,
-		onClearAll
+		onClearAll,
+		onClose
 	}: Props = $props();
 	let query = $state('');
 	let editingId = $state<string | null>(null);
@@ -68,110 +72,186 @@
 	}
 </script>
 
-<div class="flex h-full flex-col">
-	<div class="flex items-center gap-1.5 border-b border-border/60 px-3 py-2.5">
-		<p class="min-w-0 flex-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">History</p>
+<div class="flex h-full min-h-0 flex-col bg-background">
+	<div class="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-3">
+		{#if onClose}
+			<button
+				type="button"
+				class="native-press inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground touch-target"
+				aria-label="Close history"
+				onclick={onClose}
+			>
+				<X class="size-4" />
+			</button>
+		{/if}
+		<p class="min-w-0 flex-1 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+			History
+		</p>
 		<button
 			type="button"
-			class="native-press inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+			class="native-press inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted touch-target"
 			aria-label="New chat"
 			onclick={onNew}
 		>
-			<Plus class="size-4" />
+			<Plus class="size-[18px]" />
 		</button>
 	</div>
-	<div class="border-b border-border/50 px-2.5 py-2">
-		<div class="flex items-center gap-1.5 rounded-lg border border-border/60 bg-background px-2 py-1">
-			<Search class="size-3 text-muted-foreground" />
+
+	<div class="shrink-0 border-b border-border/50 px-3 py-2.5">
+		<label
+			class="flex min-h-11 items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-3 focus-within:border-primary/45 focus-within:bg-card"
+		>
+			<Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 			<input
 				bind:value={query}
 				placeholder="Search"
-				class="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-muted-foreground/60"
+				class="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted-foreground/70"
 				aria-label="Search conversations"
 			/>
-		</div>
+			{#if query}
+				<button
+					type="button"
+					class="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+					aria-label="Clear search"
+					onclick={() => (query = '')}
+				>
+					<X class="size-3.5" />
+				</button>
+			{/if}
+		</label>
 	</div>
-	<div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+
+	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
 		{#if loading}
-			<div class="space-y-1.5 p-1">
-				{#each [0, 1, 2] as index (index)}
-					<div class="h-8 animate-pulse rounded-md bg-muted/60"></div>
+			<div class="space-y-2 p-1" aria-busy="true" aria-label="Loading conversations">
+				{#each [0, 1, 2, 3] as index (index)}
+					<div class="h-11 animate-pulse rounded-xl bg-muted/60"></div>
 				{/each}
 			</div>
 		{:else if filtered.length === 0}
-			<p class="px-2 py-4 text-[11px] text-muted-foreground">
-				{conversations.length === 0 ? 'No conversations yet.' : 'No match.'}
-			</p>
+			<div class="flex flex-col items-center px-4 py-10 text-center">
+				<div
+					class="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground"
+				>
+					<MessageSquare class="size-5" />
+				</div>
+				<p class="mt-3 text-sm font-medium text-foreground">
+					{conversations.length === 0 ? 'No conversations yet' : 'No match'}
+				</p>
+				<p class="mt-1 max-w-[14rem] text-[13px] leading-snug text-muted-foreground">
+					{conversations.length === 0 ? 'Ask a question to start.' : 'Try a different search.'}
+				</p>
+				{#if conversations.length === 0}
+					<button
+						type="button"
+						class="native-press mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-inverse px-4 text-sm font-semibold text-inverse-foreground shadow-[var(--shadow-pin)]"
+						onclick={onNew}
+					>
+						<Plus class="size-4" />
+						New chat
+					</button>
+				{/if}
+			</div>
 		{:else}
 			{#each groups as group}
-				<p class="px-2 pt-2 pb-1 text-[9.5px] font-semibold tracking-wide text-muted-foreground uppercase">
+				<p
+					class="px-2.5 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase first:pt-1"
+				>
 					{group.label}
 				</p>
-				{#each group.items as conversation (conversation.id)}
-					<div
-						class={[
-							'group flex items-center gap-1 rounded-lg px-1 transition-colors',
-							conversation.id === activeId ? 'bg-primary/10' : 'hover:bg-muted/60'
-						]}
-					>
-						{#if editingId === conversation.id}
-							<div class="flex flex-1 items-center gap-1 py-0.5">
-								<input
-									bind:value={editingTitle}
-									class="min-w-0 flex-1 rounded border border-border/70 bg-background px-1.5 py-1 text-[11.5px] outline-none"
-									onkeydown={(event) => {
-										if (event.key === 'Enter') commitRename();
-										if (event.key === 'Escape') editingId = null;
-									}}
-								/>
+				<ul class="space-y-0.5">
+					{#each group.items as conversation (conversation.id)}
+						<li
+							class={[
+								'group flex items-center gap-0.5 rounded-xl px-1 transition-colors',
+								conversation.id === activeId
+									? 'bg-inverse text-inverse-foreground'
+									: 'hover:bg-muted/70'
+							]}
+						>
+							{#if editingId === conversation.id}
+								<div class="flex min-h-11 flex-1 items-center gap-1 py-1 pl-1">
+									<input
+										bind:value={editingTitle}
+										class="min-h-9 min-w-0 flex-1 rounded-lg border border-border/70 bg-background px-2.5 text-sm text-foreground outline-none focus:border-primary/45"
+										aria-label="Conversation title"
+										onkeydown={(event) => {
+											if (event.key === 'Enter') commitRename();
+											if (event.key === 'Escape') editingId = null;
+										}}
+									/>
+									<button
+										type="button"
+										class="inline-flex size-9 items-center justify-center rounded-lg text-primary-strong hover:bg-primary/10"
+										aria-label="Save title"
+										onclick={commitRename}
+									>
+										<Check class="size-4" />
+									</button>
+								</div>
+							{:else}
 								<button
 									type="button"
-									class="inline-flex size-6 items-center justify-center rounded text-primary-strong hover:bg-primary/10"
-									aria-label="Save title"
-									onclick={commitRename}
+									class={[
+										'flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm font-medium',
+										conversation.id === activeId
+											? 'text-inverse-foreground'
+											: 'text-foreground'
+									]}
+									onclick={() => onOpen(conversation.id)}
 								>
-									<Check class="size-3" />
+									<MessageSquare
+										class={cn(
+											'size-4 shrink-0',
+											conversation.id === activeId
+												? 'text-inverse-foreground/80'
+												: 'text-muted-foreground'
+										)}
+									/>
+									<span class="truncate">{conversation.title}</span>
 								</button>
-							</div>
-						{:else}
-							<button
-								type="button"
-								class="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1.5 text-left text-[11.5px]"
-								onclick={() => onOpen(conversation.id)}
-							>
-								<MessageSquare class="size-3 shrink-0 text-muted-foreground" />
-								<span class="truncate">{conversation.title}</span>
-							</button>
-							<button
-								type="button"
-								class="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 hover:bg-muted group-hover:opacity-100 focus:opacity-100"
-								aria-label={`Rename ${conversation.title}`}
-								onclick={() => beginRename(conversation)}
-							>
-								<Pencil class="size-2.5" />
-							</button>
-							<button
-								type="button"
-								class="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus:opacity-100"
-								aria-label={`Delete ${conversation.title}`}
-								onclick={() => onDelete(conversation.id)}
-							>
-								<Trash2 class="size-2.5" />
-							</button>
-						{/if}
-					</div>
-				{/each}
+								<button
+									type="button"
+									class={[
+										'inline-flex size-9 shrink-0 items-center justify-center rounded-lg opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100',
+										conversation.id === activeId
+											? 'text-inverse-foreground/80 hover:bg-black/10 dark:hover:bg-white/10'
+											: 'text-muted-foreground hover:bg-muted hover:text-foreground'
+									]}
+									aria-label={`Rename ${conversation.title}`}
+									onclick={() => beginRename(conversation)}
+								>
+									<Pencil class="size-3.5" />
+								</button>
+								<button
+									type="button"
+									class={[
+										'inline-flex size-9 shrink-0 items-center justify-center rounded-lg opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100',
+										conversation.id === activeId
+											? 'text-inverse-foreground/80 hover:bg-destructive/20 hover:text-destructive'
+											: 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+									]}
+									aria-label={`Delete ${conversation.title}`}
+									onclick={() => onDelete(conversation.id)}
+								>
+									<Trash2 class="size-3.5" />
+								</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
 			{/each}
 		{/if}
 	</div>
+
 	{#if conversations.length > 0}
-		<div class="border-t border-border/60 px-2.5 py-2">
+		<div class="shrink-0 border-t border-border/60 px-3 py-2.5">
 			<button
 				type="button"
-				class="inline-flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground hover:text-destructive"
+				class="native-press inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-destructive/8 hover:text-destructive"
 				onclick={confirmClear}
 			>
-				<X class="size-3" /> Clear all
+				<Trash2 class="size-3.5" /> Clear all
 			</button>
 		</div>
 	{/if}

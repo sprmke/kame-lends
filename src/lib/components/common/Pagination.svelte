@@ -196,7 +196,7 @@
 			{#each pageItems as item (item)}
 				{#if typeof item === 'number'}
 					<Button
-						variant={currentPage === item ? 'default' : 'outline'}
+						variant={currentPage === item ? 'inverse' : 'outline'}
 						size="sm"
 						class="pagination-page-button h-9 w-9 rounded-xl p-0"
 						onclick={() => item !== currentPage && onPageChange(item)}
@@ -243,14 +243,14 @@
 							class={cn(
 								'native-press flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm font-medium touch-target',
 								itemsPerPage === option
-									? 'bg-primary-soft font-semibold text-primary-strong'
+									? 'bg-inverse font-semibold text-inverse-foreground'
 									: 'text-foreground hover:bg-accent'
 							)}
 							onclick={() => selectPageSize(option)}
 						>
 							<span class="tabular-nums">{option}</span>
 							{#if itemsPerPage === option}
-								<Check class="h-4 w-4 shrink-0 text-primary-strong" aria-hidden="true" />
+								<Check class="h-4 w-4 shrink-0 text-inverse-foreground" aria-hidden="true" />
 							{/if}
 						</button>
 					</li>

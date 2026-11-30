@@ -549,7 +549,7 @@
 						<Button
 							type="button"
 							size="sm"
-							variant={isSourceActive(option.mode) ? 'default' : 'outline'}
+							variant={isSourceActive(option.mode) ? 'inverse' : 'outline'}
 							class="touch-target"
 							aria-pressed={isSourceActive(option.mode)}
 							onclick={() => toggleStartSource(option.mode)}
@@ -662,7 +662,7 @@
 				{#if selectedContacts.length > 0}
 					<Button
 						type="button"
-						variant={showAllLoans ? 'default' : 'outline'}
+						variant={showAllLoans ? 'inverse' : 'outline'}
 						size="sm"
 						class="touch-target"
 						aria-pressed={showAllLoans}

@@ -253,7 +253,7 @@
 							<div class="flex gap-2">
 								<Button
 									type="button"
-									variant={signatureMode === 'draw' ? 'default' : 'outline'}
+									variant={signatureMode === 'draw' ? 'inverse' : 'outline'}
 									size="sm"
 									class="flex-1"
 									onclick={() => setSignatureMode('draw')}
@@ -262,7 +262,7 @@
 								</Button>
 								<Button
 									type="button"
-									variant={signatureMode === 'saved' ? 'default' : 'outline'}
+									variant={signatureMode === 'saved' ? 'inverse' : 'outline'}
 									size="sm"
 									class="flex-1"
 									onclick={() => setSignatureMode('saved')}

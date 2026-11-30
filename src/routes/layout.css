@@ -73,6 +73,7 @@
   --shadow-elevated-lg: var(--shadow-elevated-lg);
   --shadow-card: var(--shadow-card);
   --shadow-primary: var(--shadow-primary);
+  --shadow-pin: var(--shadow-pin);
 }
 
 /* Layer 1: raw palette (Parcelio reference). Do not use directly in components. */
@@ -120,6 +121,9 @@
     0 2px 6px rgb(16 24 40 / 0.04), 0 18px 40px -12px rgb(16 24 40 / 0.16);
   --shadow-primary: 0 10px 22px -8px rgb(255 122 27 / 0.55);
   --shadow-soft: var(--shadow-primary);
+  /* Soft lift for selected segments/tabs/chips (not an orange glow). */
+  --shadow-pin:
+    0 1px 2px rgb(16 24 40 / 0.05), 0 4px 10px -6px rgb(16 24 40 / 0.12);
 
   --background: var(--kl-canvas);
   --foreground: var(--kl-ink);
@@ -131,7 +135,7 @@
   --popover-foreground: var(--kl-ink);
 
   --primary: var(--kl-orange-500);
-  /* Text on orange chrome (buttons, active tab). */
+  /* White on solid orange CTAs and brand chrome. */
   --primary-foreground: #ffffff;
   /* Dark ink when orange is a small surface accent (avatar fallback). */
   --primary-ink: #2b1606;
@@ -141,10 +145,9 @@
   --primary-tint: var(--kl-orange-100);
   --primary-gradient: var(--kl-orange-gradient);
 
-  /* Active pins (theme toggle, tabs, segments): brand orange, not night black. */
-  --inverse: var(--kl-orange-500);
-  /* Small labels need dark ink on the light theme’s orange active pin. */
-  --inverse-foreground: var(--primary-ink);
+  /* Active pins (tabs, segments, pagination, theme toggle): muted lift, not brand orange. */
+  --inverse: #e2e5eb;
+  --inverse-foreground: var(--kl-ink);
   --surface-2: var(--kl-surface-2);
 
   --secondary: var(--kl-surface-2);
@@ -197,6 +200,7 @@
   --shadow-elevated-lg:
     0 2px 6px rgb(0 0 0 / 0.35), 0 18px 40px -12px rgb(0 0 0 / 0.6);
   --shadow-primary: 0 10px 22px -8px rgb(255 122 27 / 0.45);
+  --shadow-pin: 0 6px 14px -10px rgb(0 0 0 / 0.55);
 
   --background: #0f1012;
   /* Soft ink on dark: avoid pure white glare. */
@@ -610,7 +614,7 @@
     box-shadow: var(--shadow-card);
   }
 
-  /* Segmented control: white track, orange active item. Scrolls instead of wrapping. */
+  /* Segmented control: white track, muted active pin. Scrolls instead of wrapping. */
   .segment {
     @apply flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-black/[0.035] bg-card p-1 dark:border-white/[0.06];
     box-shadow: var(--shadow-card);
@@ -630,14 +634,7 @@
   .segment-item[aria-current="page"],
   .segment-item.is-active {
     @apply bg-inverse font-semibold text-inverse-foreground hover:text-inverse-foreground;
-    box-shadow: var(--shadow-primary);
-  }
-
-  .dark .segment-item[aria-selected="true"],
-  .dark .segment-item[aria-pressed="true"],
-  .dark .segment-item[aria-current="page"],
-  .dark .segment-item.is-active {
-    box-shadow: 0 6px 14px -10px rgb(0 0 0 / 0.55);
+    box-shadow: var(--shadow-pin);
   }
 
   .no-scrollbar {
@@ -1164,25 +1161,88 @@
 }
 @media (min-width: 1280px) {
   html.assistant-docked .app-shell {
-    padding-right: 27.5rem;
+    padding-right: 29rem;
   }
 }
-.assistant-panel {
-  animation: assistant-panel-in 180ms ease-out;
+
+.assistant-page {
+  view-transition-name: assistant-page;
 }
+
+.assistant-page-shell {
+  min-height: calc(100dvh - 8.5rem);
+}
+
+@media (min-width: 1024px) {
+  .assistant-page-shell {
+    min-height: calc(100dvh - 2.5rem);
+  }
+}
+
+.assistant-empty {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-panel {
+    animation: assistant-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .assistant-page {
+    animation: assistant-page-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .assistant-empty {
+    animation: assistant-empty-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .assistant-launcher {
+    transition: transform 160ms ease;
+  }
+}
+
 @keyframes assistant-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.99);
+    transform: translate3d(12px, 8px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
+
+@keyframes assistant-page-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes assistant-empty-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .assistant-panel,
   .assistant-caret {
     animation: none;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

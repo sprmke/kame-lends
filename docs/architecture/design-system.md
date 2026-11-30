@@ -2,7 +2,7 @@
 title: "Design system"
 status: active
 tags: [ui, design-system, tokens]
-updated: 2026-11-30
+updated: 2026-12-01
 stage: reference
 kind: reference
 ---
@@ -14,7 +14,7 @@ Kame Lends follows the Parcelio reference mockups (13 screens: splash, sign in, 
 ## Principles
 
 1. **Light canvas, white cards.** Pages sit on a cool off-white canvas. Content lives in white cards with large radii and soft shadows, not borders.
-2. **One loud color.** Orange marks the primary action, the active tab, and live status. Everything else is ink, gray, or a soft tint.
+2. **One loud color.** Orange marks primary actions, the phone dock active pill, and live status. Selected tabs, segments, chips, and pagination use a muted elevated pin (`--inverse`), not brand orange.
 3. **Bold titles, quiet labels.** Page titles are large and heavy. Section labels are small uppercase gray. Body copy is short.
 4. **Thumb first.** Floating pill tab bar, bottom sheets, full-width sticky CTAs on phone.
 5. **Icon tiles.** Rows and list items lead with a rounded square tile in a tinted background.
@@ -31,21 +31,24 @@ Three layers: raw palette (`--kl-*`), semantic (`--primary`, `--card`, …, cons
 | `--kl-surface` / `--card`            | `#FFFFFF`           | Cards, sheets, inputs on canvas         |
 | `--kl-ink` / `--foreground`          | `#1E1F23`           | Titles, body                            |
 | `--muted-foreground`                 | `#676C75`           | Secondary text (AA on canvas/surface-2) |
-| `--kl-orange-500` / `--primary`      | `#FF7A1B`           | Brand, active, focus                    |
-| `--kl-orange-gradient`               | `#FF9F55 → #F4640E` | Primary CTAs, hero cards, active tab    |
+| `--kl-orange-500` / `--primary`      | `#FF7A1B`           | Brand CTAs, focus, dock active pill     |
+| `--kl-orange-gradient`               | `#FF9F55 → #F4640E` | Primary CTAs, hero cards, dock active   |
+| `--primary-foreground`               | `#FFFFFF`           | Text/icons on solid primary chrome      |
 | `--primary-strong`                   | `#AD4907`           | Orange text on tinted tiles (AA)        |
 | `--kl-orange-50` / `--primary-soft`  | `#FFF4EB`           | Selected card fill, icon tiles          |
 | `--kl-orange-100` / `--primary-tint` | `#FDE8D5`           | Icon tile fill, contact hero band       |
 | `--kl-orange-200`                    | `#FFD9B8`           | Selected border                         |
 | `--kl-night`                         | `#17181C`           | Dark hero cards (`hero-dark`)           |
-| `--inverse` (light)                  | `#FF7A1B` (primary) | Active segments, tabs, theme pin        |
+| `--inverse` (light)                  | `#E2E5EB`           | Active segments, tabs, pagination pin   |
+| `--inverse-foreground` (light)       | `#1E1F23`           | Ink on light active pin                 |
 | `--inverse` (dark)                   | `#3A3D46`           | Elevated active pin on dark surfaces    |
+| `--inverse-foreground` (dark)        | `#E6E8EC`           | Soft ink on dark active pin             |
 | `--success`                          | `#107C45`           | Paid, confirmed, on time (AA on soft)   |
 | `--info`                             | `#2B67C7`           | Informational badges (AA on soft)       |
 | `--warning`                          | `#9A5E06`           | Due soon, pending (AA on soft)          |
 | `--destructive`                      | `#C33539`           | Overdue, delete (AA on soft)            |
 
-Dark mode keeps the same orange and swaps canvas `#0F1012`, card `#1A1B1F`, soft ink `#C9CCD3` (not pure white). Active segments/chips use elevated `#3A3D46` instead of a white flash. Signature pads keep a light paper surface (`#D4D6DB` in dark) so black ink stays readable.
+Dark mode keeps the same orange and swaps canvas `#0F1012`, card `#1A1B1F`, soft ink `#C9CCD3` (not pure white). Active segments, tabs, chips, and pagination pins use muted elevated fills in both themes (`#E2E5EB` light / `#3A3D46` dark), not brand orange. Signature pads keep a light paper surface (`#D4D6DB` in dark) so black ink stays readable.
 
 ### Typography
 
@@ -71,7 +74,8 @@ Dark mode keeps the same orange and swaps canvas `#0F1012`, card `#1A1B1F`, soft
 
 - `--shadow-card`: barely-there lift for white cards on canvas.
 - `--shadow-elevated-lg`: hover, floating dock.
-- `--shadow-primary`: orange glow under orange CTAs and active tab.
+- `--shadow-primary`: orange glow under orange CTAs and the phone dock active pill.
+- `--shadow-pin`: soft neutral lift under selected segments, tabs, chips, and pagination.
 
 ### Spacing
 
@@ -82,14 +86,15 @@ Dark mode keeps the same orange and swaps canvas `#0F1012`, card `#1A1B1F`, soft
 | Component                   | Spec                                                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------- |
 | Primary button              | Orange gradient, white 600 text, `rounded-2xl`, h-12 (h-11 desktop), orange glow      |
-| Brand pin / CTA             | `bg-inverse` (orange in light, elevated gray in dark)                                 |
+| Selection pin               | `bg-inverse` muted gray + ink (`--inverse-foreground`); soft `--shadow-pin`           |
 | Outline / secondary         | White fill, hairline border, ink text                                                 |
 | Icon button (header)        | 44px white square `rounded-2xl` with card shadow                                      |
 | Card                        | White, `rounded-[var(--radius)]`, `--shadow-card`, no visible border in light mode    |
 | List group                  | One card with rows divided by hairlines; each row: icon tile, label, value, chevron   |
 | Icon tile                   | 40-44px `rounded-xl`/`rounded-2xl`, `bg-primary-soft`, orange icon                    |
-| Segmented tabs              | White track `rounded-2xl`, active segment orange (`bg-inverse`) white text            |
-| Chips                       | Pill, white with border; selected = orange pin (`bg-inverse`) white text              |
+| Segmented tabs              | White track `rounded-2xl`, active segment muted pin (`bg-inverse`) ink text           |
+| Chips                       | Pill, white with border; selected = muted pin (`bg-inverse`) ink text                 |
+| Pagination current page     | Same muted pin (`button` `inverse`), not primary orange                               |
 | Status pill                 | `rounded-full`, soft tint bg + strong text in the status color                        |
 | Input                       | `bg-muted` fill (`#F1F2F5`), no border until focus, `rounded-2xl`, h-12, leading icon |
 | Search                      | White card input with leading search icon and trailing filter icon                    |
