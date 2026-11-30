@@ -37,7 +37,7 @@ Tokens first so most screens move at once, then primitives, then composites and 
 
 ### Phase 2: Primitives (`src/lib/components/ui/`)
 
-- [x] button (gradient default, `inverse`, `soft`, round icon), card, input, textarea, select trigger/content, checkbox, badge (status pill variants), tabs (black active segment), dialog, sheet (handle, 28px radius), alert-dialog, dropdown-menu, popover, table, skeleton, avatar, alert, sonner.
+- [x] button (gradient default, `inverse`, `soft`, round icon), card, input, textarea, select trigger/content, checkbox, badge (status pill variants), tabs (orange active segment), dialog, sheet (handle, 28px radius), alert-dialog, dropdown-menu, popover, table, skeleton, avatar, alert, sonner.
 
 ### Phase 3: Shared composites (`src/lib/components/common/`)
 

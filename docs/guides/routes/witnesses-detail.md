@@ -12,7 +12,7 @@
 
 Witnessed loans come from `loan_signing_invitations` where `witness_id` matches. Investor transactions are not linked to witnesses in the data model.
 
-- **Loading:** `WitnessDetailSkeleton` mirrors the page header, contact card, and witnessed-loan rows. Inside `WitnessDetailModal` the body skeleton omits the page header.
+- **Loading:** `WitnessDetailSkeleton` mirrors the page header, contact card, and `list-group` witnessed-loan rows. Inside `WitnessDetailModal` the body skeleton omits the page header.
 
 ## Permissions
 

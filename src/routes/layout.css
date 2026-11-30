@@ -141,7 +141,8 @@
   --primary-tint: var(--kl-orange-100);
   --primary-gradient: var(--kl-orange-gradient);
 
-  --inverse: var(--kl-night);
+  /* Active pins (theme toggle, tabs, segments): brand orange, not night black. */
+  --inverse: var(--kl-orange-500);
   --inverse-foreground: #ffffff;
   --surface-2: var(--kl-surface-2);
 
@@ -608,7 +609,7 @@
     box-shadow: var(--shadow-card);
   }
 
-  /* Segmented control: white track, black active item. Scrolls instead of wrapping. */
+  /* Segmented control: white track, orange active item. Scrolls instead of wrapping. */
   .segment {
     @apply flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-black/[0.035] bg-card p-1 dark:border-white/[0.06];
     box-shadow: var(--shadow-card);
@@ -628,7 +629,7 @@
   .segment-item[aria-current="page"],
   .segment-item.is-active {
     @apply bg-inverse font-semibold text-inverse-foreground hover:text-inverse-foreground;
-    box-shadow: 0 6px 14px -8px rgb(16 24 40 / 0.6);
+    box-shadow: var(--shadow-primary);
   }
 
   .dark .segment-item[aria-selected="true"],

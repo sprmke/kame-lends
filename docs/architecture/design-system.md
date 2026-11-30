@@ -25,23 +25,25 @@ Three layers: raw palette (`--kl-*`), semantic (`--primary`, `--card`, …, cons
 
 ### Color (light)
 
-| Token                                | Value               | Use                                      |
-| ------------------------------------ | ------------------- | ---------------------------------------- |
-| `--kl-canvas` / `--background`       | `#F6F7F9`           | Page canvas                              |
-| `--kl-surface` / `--card`            | `#FFFFFF`           | Cards, sheets, inputs on canvas          |
-| `--kl-ink` / `--foreground`          | `#1E1F23`           | Titles, body                             |
-| `--muted-foreground`                 | `#676C75`           | Secondary text (AA on canvas/surface-2)  |
-| `--kl-orange-500` / `--primary`      | `#FF7A1B`           | Brand, active, focus                     |
-| `--kl-orange-gradient`               | `#FF9F55 → #F4640E` | Primary CTAs, hero cards, active tab     |
-| `--primary-strong`                   | `#AD4907`           | Orange text on tinted tiles (AA)         |
-| `--kl-orange-50` / `--primary-soft`  | `#FFF4EB`           | Selected card fill, icon tiles           |
-| `--kl-orange-100` / `--primary-tint` | `#FDE8D5`           | Icon tile fill, contact hero band        |
-| `--kl-orange-200`                    | `#FFD9B8`           | Selected border                          |
-| `--kl-night` / `--inverse`           | `#17181C`           | Active segment, dark CTA, dark hero card |
-| `--success`                          | `#107C45`           | Paid, confirmed, on time (AA on soft)    |
-| `--info`                             | `#2B67C7`           | Informational badges (AA on soft)        |
-| `--warning`                          | `#9A5E06`           | Due soon, pending (AA on soft)           |
-| `--destructive`                      | `#C33539`           | Overdue, delete (AA on soft)             |
+| Token                                | Value               | Use                                     |
+| ------------------------------------ | ------------------- | --------------------------------------- |
+| `--kl-canvas` / `--background`       | `#F6F7F9`           | Page canvas                             |
+| `--kl-surface` / `--card`            | `#FFFFFF`           | Cards, sheets, inputs on canvas         |
+| `--kl-ink` / `--foreground`          | `#1E1F23`           | Titles, body                            |
+| `--muted-foreground`                 | `#676C75`           | Secondary text (AA on canvas/surface-2) |
+| `--kl-orange-500` / `--primary`      | `#FF7A1B`           | Brand, active, focus                    |
+| `--kl-orange-gradient`               | `#FF9F55 → #F4640E` | Primary CTAs, hero cards, active tab    |
+| `--primary-strong`                   | `#AD4907`           | Orange text on tinted tiles (AA)        |
+| `--kl-orange-50` / `--primary-soft`  | `#FFF4EB`           | Selected card fill, icon tiles          |
+| `--kl-orange-100` / `--primary-tint` | `#FDE8D5`           | Icon tile fill, contact hero band       |
+| `--kl-orange-200`                    | `#FFD9B8`           | Selected border                         |
+| `--kl-night`                         | `#17181C`           | Dark hero cards (`hero-dark`)           |
+| `--inverse` (light)                  | `#FF7A1B` (primary) | Active segments, tabs, theme pin        |
+| `--inverse` (dark)                   | `#3A3D46`           | Elevated active pin on dark surfaces    |
+| `--success`                          | `#107C45`           | Paid, confirmed, on time (AA on soft)   |
+| `--info`                             | `#2B67C7`           | Informational badges (AA on soft)       |
+| `--warning`                          | `#9A5E06`           | Due soon, pending (AA on soft)          |
+| `--destructive`                      | `#C33539`           | Overdue, delete (AA on soft)            |
 
 Dark mode keeps the same orange and swaps canvas `#0F1012`, card `#1A1B1F`, soft ink `#C9CCD3` (not pure white). Active segments/chips use elevated `#3A3D46` instead of a white flash. Signature pads keep a light paper surface (`#D4D6DB` in dark) so black ink stays readable.
 
@@ -80,21 +82,21 @@ Dark mode keeps the same orange and swaps canvas `#0F1012`, card `#1A1B1F`, soft
 | Component                   | Spec                                                                                  |
 | --------------------------- | ------------------------------------------------------------------------------------- |
 | Primary button              | Orange gradient, white 600 text, `rounded-2xl`, h-12 (h-11 desktop), orange glow      |
-| Dark button                 | `bg-inverse text-inverse-foreground` (“Confirm & Pay”)                                |
+| Brand pin / CTA             | `bg-inverse` (orange in light, elevated gray in dark)                                 |
 | Outline / secondary         | White fill, hairline border, ink text                                                 |
 | Icon button (header)        | 44px white square `rounded-2xl` with card shadow                                      |
 | Card                        | White, `rounded-[var(--radius)]`, `--shadow-card`, no visible border in light mode    |
 | List group                  | One card with rows divided by hairlines; each row: icon tile, label, value, chevron   |
 | Icon tile                   | 40-44px `rounded-xl`/`rounded-2xl`, `bg-primary-soft`, orange icon                    |
-| Segmented tabs              | White track `rounded-2xl`, active segment `bg-inverse` white text                     |
-| Chips                       | Pill, white with border; selected = `bg-inverse` white text                           |
+| Segmented tabs              | White track `rounded-2xl`, active segment orange (`bg-inverse`) white text            |
+| Chips                       | Pill, white with border; selected = orange pin (`bg-inverse`) white text              |
 | Status pill                 | `rounded-full`, soft tint bg + strong text in the status color                        |
 | Input                       | `bg-muted` fill (`#F1F2F5`), no border until focus, `rounded-2xl`, h-12, leading icon |
 | Search                      | White card input with leading search icon and trailing filter icon                    |
 | Selected option card        | `bg-primary-soft`, `border-primary/40`, orange check                                  |
 | Progress bar                | 6px pill track `bg-muted`, fill in status color                                       |
 | Hero card (orange)          | Orange gradient, white text, glass inner panels                                       |
-| Hero card (dark)            | `bg-inverse` with orange radial glow top-right                                        |
+| Hero card (dark)            | `.hero-dark` (`--kl-night`) with orange radial glow                                   |
 | Tab bar (phone)             | Floating white pill bar, icons only; active = orange gradient pill with icon + label  |
 | Sidebar (desktop)           | White floating panel; active item = orange gradient pill                              |
 | Bottom sheet                | White, 28px top radius, grab handle, sticky footer CTA                                |

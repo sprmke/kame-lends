@@ -49,7 +49,7 @@
 		</div>
 		<a
 			href="/loans"
-			class="native-press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[#17181c] text-white shadow-[0_8px_18px_-8px_rgb(0_0_0/0.6)] transition-transform hover:scale-105"
+			class="native-press inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-primary-strong shadow-[0_8px_18px_-10px_rgb(120_40_0/0.45)] transition-transform hover:scale-105"
 			aria-label="Open loans"
 		>
 			<ArrowUpRight class="size-5" />

@@ -9,7 +9,10 @@
 			<Skeleton class="h-3 w-16" />
 			<Skeleton class="h-5 w-40 max-w-full" />
 		</div>
-		<Skeleton class="size-11 shrink-0 rounded-full" />
+		<div class="flex shrink-0 items-center gap-2">
+			<Skeleton class="size-11 shrink-0 rounded-full" />
+			<Skeleton class="size-11 shrink-0 rounded-full" />
+		</div>
 	</div>
 	<div class="divide-y divide-border">
 		{#each Array.from({ length: 3 }) as _, index (index)}

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { BORROWER_DETAIL_SUMMARY_GRID } from '$lib/summary-grid';
 	import DetailHeaderSkeleton from './DetailHeaderSkeleton.svelte';
@@ -30,21 +29,22 @@
 	<SkeletonMetricGrid count={6} gridClass={BORROWER_DETAIL_SUMMARY_GRID} sub />
 
 	<div class="space-y-3">
-		<Skeleton class="h-4 w-24" />
-		{#each Array.from({ length: 2 }) as _, index (index)}
-			<Card.Root>
-				<Card.Content class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-					<div class="min-w-0 space-y-1.5">
-						<Skeleton class="h-4 w-48 max-w-full" />
-						<Skeleton class="h-3 w-28 max-w-full" />
+		<Skeleton class="h-3 w-20" />
+		<div class="list-group">
+			{#each Array.from({ length: 3 }) as _, index (index)}
+				<div class="list-row">
+					<Skeleton class="icon-tile-sm shrink-0" />
+					<div class="min-w-0 flex-1 space-y-1.5">
+						<Skeleton class="h-4 w-40 max-w-full" />
+						<div class="flex flex-wrap items-center gap-1.5">
+							<Skeleton class="h-3 w-16" />
+							<Skeleton class="h-5 w-14 rounded-full" />
+							<Skeleton class="h-5 w-16 rounded-full" />
+						</div>
 					</div>
-					<div class="flex flex-wrap items-center gap-2">
-						<Skeleton class="h-5 w-16 rounded-full" />
-						<Skeleton class="h-5 w-20 rounded-full" />
-						<Skeleton class="h-9 w-16 rounded-2xl" />
-					</div>
-				</Card.Content>
-			</Card.Root>
-		{/each}
+					<Skeleton class="size-4 shrink-0 rounded-sm" />
+				</div>
+			{/each}
+		</div>
 	</div>
 </div>
