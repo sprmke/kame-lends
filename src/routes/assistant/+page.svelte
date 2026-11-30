@@ -6,8 +6,10 @@
 	<title>Ask Kame</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-5xl flex-col px-2 pt-2 lg:px-4 lg:pt-0">
-	<div class="overflow-hidden rounded-2xl border border-border/60 bg-background shadow-sm">
+<div class="assistant-page mx-auto flex w-full max-w-6xl flex-col px-2 pt-2 lg:px-0 lg:pt-0">
+	<div
+		class="assistant-page-shell overflow-hidden rounded-[1.5rem] border border-border/60 bg-background shadow-[var(--shadow-card)] lg:rounded-[1.75rem]"
+	>
 		<AssistantPanel variant="page" />
 	</div>
 </div>

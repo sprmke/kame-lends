@@ -112,14 +112,14 @@
 		</Sheet.Root>
 	{:else if open}
 		<aside
-			class="assistant-panel fixed top-4 right-4 bottom-4 z-40 flex w-[26rem] flex-col overflow-hidden rounded-[1.75rem] border border-border bg-background shadow-[var(--shadow-elevated-lg)]"
+			class="assistant-panel fixed top-3 right-3 bottom-3 z-40 flex w-[min(28rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[1.75rem] border border-border bg-background shadow-[var(--shadow-elevated-lg)] sm:top-4 sm:right-4 sm:bottom-4"
 			aria-label="Ask Kame"
 		>
 			{#if Panel}
 				<Panel variant="panel" onClose={() => (open = false)} />
 			{:else}
 				<div class="flex h-full items-center justify-center">
-					<div class="size-6 animate-spin rounded-full border-2 border-muted border-t-primary"></div>
+					<div class="size-7 animate-spin rounded-full border-2 border-muted border-t-primary"></div>
 				</div>
 			{/if}
 		</aside>

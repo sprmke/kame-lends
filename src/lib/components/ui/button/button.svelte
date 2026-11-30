@@ -10,7 +10,7 @@
 				default:
 					"btn-gradient bg-primary text-primary-foreground shadow-[var(--shadow-primary)] hover:brightness-[1.04] hover:shadow-[0_14px_28px_-10px_rgb(255_122_27/0.6)]",
 				inverse:
-					"bg-inverse text-inverse-foreground shadow-[var(--shadow-primary)] hover:brightness-[1.04]",
+					"bg-inverse text-inverse-foreground shadow-[var(--shadow-pin)] hover:brightness-[0.98] dark:hover:brightness-[1.04]",
 				soft: "bg-primary-soft text-primary-strong hover:bg-primary-tint",
 				outline:
 					"surface-control border-black/[0.06] bg-card dark:border-white/[0.08] text-foreground hover:border-primary/35 hover:text-foreground",

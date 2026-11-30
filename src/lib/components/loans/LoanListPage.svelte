@@ -853,7 +853,7 @@
 				{#if canBulkSelect && isMobileShell.matches}
 					<Button
 						type="button"
-						variant={phoneSelectMode ? 'default' : 'outline'}
+						variant={phoneSelectMode ? 'inverse' : 'outline'}
 						size="sm"
 						class="shrink-0 whitespace-nowrap"
 						onclick={() => {

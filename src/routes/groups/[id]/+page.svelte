@@ -585,7 +585,7 @@
 					<Button
 						type="button"
 						size="sm"
-						variant={rulePartyType === 'investor' ? 'default' : 'outline'}
+						variant={rulePartyType === 'investor' ? 'inverse' : 'outline'}
 						onclick={() => (rulePartyType = 'investor')}
 					>
 						Investor
@@ -593,7 +593,7 @@
 					<Button
 						type="button"
 						size="sm"
-						variant={rulePartyType === 'borrower' ? 'default' : 'outline'}
+						variant={rulePartyType === 'borrower' ? 'inverse' : 'outline'}
 						onclick={() => (rulePartyType = 'borrower')}
 					>
 						Borrower
