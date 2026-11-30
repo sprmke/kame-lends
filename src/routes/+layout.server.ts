@@ -24,8 +24,13 @@ export const load: LayoutServerLoad = async ({ locals }) => {
   const reviewFlagsOn = SHOW_LOAN_REQUESTS_UI || SHOW_BORROWER_PAYMENTS_UI;
   let reviewBadgeCount = 0;
   if (session?.user?.id && reviewFlagsOn) {
-    const counts = await countPendingReviewItems(session.user.id);
-    reviewBadgeCount = counts.total;
+    try {
+      const counts = await countPendingReviewItems(session.user.id);
+      reviewBadgeCount = counts.total;
+    } catch (error) {
+      console.error("[layout] review badge count failed", error);
+      reviewBadgeCount = 0;
+    }
   }
 
   // Single rollout gate: hide nav + chips until SHOW_GROUPS_UI is flipped.

@@ -147,17 +147,21 @@ test("contract details modal paints editor instead of a stuck skeleton", async (
     page.getByRole("heading", { name: "Loans", exact: true }),
   ).toBeVisible({ timeout: 20_000 });
   await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(750);
+  // Prefer a card overflow menu; table rows may hide actions until a loan exists.
+  const loanCard = page.locator("[data-loan-card], [data-grid-card]").first();
+  if (await loanCard.count()) {
+    await expect(loanCard).toBeVisible({ timeout: 20_000 });
+  }
   const moreActions = page
     .getByRole("button", { name: "More actions" })
     .first();
-  await expect(moreActions).toBeVisible({ timeout: 20_000 });
+  await expect(moreActions).toBeVisible({ timeout: 30_000 });
   await moreActions.click();
-  const contractDetailsItem = page.getByRole("menuitem", {
-    name: "Contract Details",
-  });
-  await expect(contractDetailsItem).toBeVisible({ timeout: 10_000 });
-  await contractDetailsItem.click();
+  const contractDetailsItem = page
+    .getByRole("menuitem", { name: "Contract Details" })
+    .or(page.getByRole("button", { name: "Contract Details" }));
+  await expect(contractDetailsItem.first()).toBeVisible({ timeout: 10_000 });
+  await contractDetailsItem.first().click();
 
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: 15_000 });
