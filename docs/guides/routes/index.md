@@ -10,7 +10,7 @@ Public marketing page for signed-out visitors. Signed-in users are redirected to
 
 ## Behavior
 
-- Brand mark is the peso + turtle icon (`BrandMark` / `BrandIcon`); favicons and PWA icons regenerate via `bun run brand:assets`.
+- Brand mark is the peso + turtle icon (`BrandMark` / `BrandIcon`); favicons and PWA icons regenerate via `bun run brand:assets`. Nav, footer, and other `Logo` marks link to `/` (home).
 - Hero with product pitch and CTAs to sign in / scroll to product showcase.
 - Capability marquee (`LogoMarquee`): seamless infinite horizontal loop of product capabilities. Edge fades; respects `prefers-reduced-motion`.
 - App showcase with tabbed product mockups, including `DashboardPreview` (SVG weekly cashflow bars + loan-type donut).

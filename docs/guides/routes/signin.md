@@ -7,7 +7,7 @@
 
 Google OAuth sign-in for workspace users. Signed-in visitors redirect to `callbackUrl` (default `/dashboard`).
 
-Layout: peach/orange marketing band (logo, theme toggle, headline **Every loan. Every payment. On time.**, sample tiles) above a white sheet with **Welcome back**, gradient **Continue with Google**, optional local test account, and Terms / Privacy links. Both legal pages use the shared `LegalPage` shell.
+Layout: peach/orange marketing band (logo links home, theme toggle, headline **Every loan. Every payment. On time.**, sample tiles) above a white sheet with **Welcome back**, gradient **Continue with Google**, optional local test account, and Terms / Privacy links. Both legal pages use the shared `LegalPage` shell.
 Auth.js owns `/auth/*` (callback, session, csrf). This page is only the custom button.
 
 Any normalized Google email may sign in. Auth.js creates a `users` row on first login. Invited party contacts with a pre-created row link on first Google login (`allowDangerousEmailAccountLinking`).
