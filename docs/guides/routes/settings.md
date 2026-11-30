@@ -5,6 +5,8 @@
 
 ## Behavior
 
+**Data section:** the backup card is titled **Backups** with **Download my data**; route smoke coverage checks those current labels.
+
 **Page header:** `PageHeader` title **Settings** plus subtitle from `PAGE_DESCRIPTIONS.settings` (`src/lib/page-descriptions.ts`).
 
 **Profile hero:** orange gradient card (`hero-orange`) with avatar, name, email, and a white role pill (**Owner** plus party roles: Investor, Borrower, Witness). Chip nav scrolls to Account, Templates, Payments, Notifications, and Data. Sections are grouped with uppercase `section-label`s (Workspace, Preferences, Admin for platform owner, Data). On phone, open Settings from the dock profile photo; **More** opens the account sheet.

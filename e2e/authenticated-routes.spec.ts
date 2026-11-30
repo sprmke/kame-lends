@@ -136,7 +136,12 @@ test("settings renders", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Data & maintenance")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Backups", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Download my data", exact: true }),
+  ).toBeVisible();
 });
 
 test("loan detail page renders", async ({ page, request }) => {

@@ -57,6 +57,8 @@ The approved **Lend** logo uses two complementary rounded forms separated by a f
 
 ### Light / dark theme
 
+Active orange pins (theme toggle, tabs, and timeline date controls) use dark `--primary-ink` text in light mode so small labels meet contrast requirements. Dark mode keeps the existing light foreground on gray pins.
+
 Class-based, same pattern as kame-homes and kame-desk: `document.documentElement` gets `.dark`. Preference is `light` | `dark` | `system` in `localStorage` (`kl-theme`). Tailwind `dark:` variants follow the class. `mode-watcher` applies the class before first paint (no flash). OS changes are tracked while preference is `system`.
 
 Semantic tokens in `src/routes/layout.css` (`:root` and `.dark`) drive `bg-background`, `text-foreground`, `bg-card`, `border-border`, sidebar, charts, and toasts. Shadows and the dashboard `app-shell` wash are overridden in `.dark` so elevation still reads.
