@@ -2,39 +2,21 @@
 
 :root {
   --mobile-tab-height: 3.25rem;
-  --mobile-top-bar-height: 3.5rem;
-  --mobile-dock-clearance: 5.75rem;
+  --mobile-top-bar-height: 3.75rem;
+  --mobile-dock-clearance: 6rem;
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
-  --shadow-native:
-    0 2px 8px 0 oklch(0.18 0.02 55 / 0.04),
-    0 12px 32px -8px oklch(0.18 0.02 55 / 0.1);
-  --shadow-native-float:
-    0 1px 2px 0 oklch(0.18 0.02 55 / 0.04),
-    0 8px 24px -6px oklch(0.18 0.02 55 / 0.1),
-    0 20px 48px -12px oklch(0.18 0.02 55 / 0.08);
-  --shadow-native-primary:
-    0 4px 14px 0 color-mix(in oklch, var(--primary) 28%, transparent),
-    0 10px 28px -8px color-mix(in oklch, var(--primary) 22%, transparent);
+  --shadow-native: var(--shadow-card);
+  --shadow-native-float: var(--shadow-card);
+  --shadow-native-primary: var(--shadow-primary);
   --sheet-enter-duration: 300ms;
   --sheet-exit-duration: 220ms;
   --sheet-enter-easing: cubic-bezier(0.32, 0.72, 0, 1);
   --sheet-exit-easing: cubic-bezier(0.32, 0, 0.67, 0);
   --sheet-overlay-enter-duration: 250ms;
   --sheet-overlay-exit-duration: 180ms;
-}
-
-.dark {
-  --shadow-native:
-    0 2px 8px 0 oklch(0 0 0 / 0.2), 0 12px 32px -8px oklch(0 0 0 / 0.35);
-  --shadow-native-float:
-    0 1px 2px 0 oklch(0 0 0 / 0.2), 0 8px 24px -6px oklch(0 0 0 / 0.32),
-    0 20px 48px -12px oklch(0 0 0 / 0.28);
-  --shadow-native-primary:
-    0 4px 14px 0 color-mix(in oklch, var(--primary) 32%, transparent),
-    0 10px 28px -8px color-mix(in oklch, var(--primary) 24%, transparent);
 }
 
 @layer utilities {
@@ -208,61 +190,37 @@
     );
   }
 
-  /* Brand hero: straight bottom edge, orange (not Homes teal). */
+  /* Light top bar on the page canvas (Parcelio screens have no colored app bar). */
   html.dashboard-shell .mobile-brand-hero {
-    background: linear-gradient(
-      180deg,
-      var(--primary) 0%,
-      color-mix(in oklch, var(--primary) 88%, black) 100%
-    );
-    color: var(--primary-foreground);
-    border-bottom: 0;
-    box-shadow: none;
-  }
-
-  html.dashboard-shell .mobile-brand-hero::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: 1px;
-    background: oklch(1 0 0 / 0.14);
-    pointer-events: none;
+    background: var(--background);
+    color: var(--foreground);
   }
 
   html.dashboard-shell .mobile-floating-dock {
+    border: 1px solid rgb(16 24 40 / 0.04);
     box-shadow:
-      0 1px 0 0 oklch(1 0 0 / 0.65) inset,
-      0 1px 2px 0 oklch(0.18 0.02 55 / 0.05),
-      0 10px 28px -8px oklch(0.18 0.02 55 / 0.14),
-      0 24px 56px -16px oklch(0.18 0.02 55 / 0.12);
+      0 2px 6px 0 rgb(16 24 40 / 0.05),
+      0 18px 40px -14px rgb(16 24 40 / 0.22);
   }
 
-  html.dashboard-shell.dark .mobile-floating-dock,
-  .dark html.dashboard-shell .mobile-floating-dock {
+  html.dashboard-shell.dark .mobile-floating-dock {
+    border-color: rgb(255 255 255 / 0.08);
     box-shadow:
-      0 1px 0 0 oklch(1 0 0 / 0.06) inset,
-      0 1px 2px 0 oklch(0 0 0 / 0.2),
-      0 10px 28px -8px oklch(0 0 0 / 0.35),
-      0 24px 56px -16px oklch(0 0 0 / 0.28);
-  }
-
-  html.dashboard-shell .section-eyebrow {
-    display: none;
+      0 2px 6px 0 rgb(0 0 0 / 0.35),
+      0 18px 40px -14px rgb(0 0 0 / 0.6);
   }
 
   html.dashboard-shell .dashboard-section-title {
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   html.dashboard-shell [data-slot="card"] {
     --card-spacing: 1rem;
     min-width: 0;
-    border-width: 0;
-    border-radius: 1.35rem;
-    box-shadow: var(--shadow-native-float);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
   }
 
   html.dashboard-shell .dashboard-metric-cell p:last-child {
@@ -270,26 +228,12 @@
     font-variant-numeric: tabular-nums;
   }
 
-  html.dashboard-shell .surface-card,
-  html.dashboard-shell .surface-card-interactive,
-  html.dashboard-shell .dashboard-filter-panel {
-    border-width: 0;
-    border-radius: 1.35rem;
-    box-shadow: var(--shadow-native-float);
-  }
-
   html.dashboard-shell [data-slot="card-title"] {
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
   }
 
   html.dashboard-shell [data-slot="card-description"] {
     display: none;
-  }
-
-  html.dashboard-shell .icon-well-sm {
-    height: 2rem;
-    width: 2rem;
-    border-radius: 0.75rem;
   }
 
   html.dashboard-shell .dashboard-activity-list {
@@ -313,8 +257,8 @@
     .form-actions
     [data-slot="button"] {
     width: 100%;
-    min-height: 3rem;
-    height: 3rem;
+    min-height: 3.25rem;
+    height: 3.25rem;
     font-size: 1rem;
   }
 
@@ -334,10 +278,11 @@
 
   html.dashboard-shell [data-slot="input"] {
     font-size: 16px;
+    min-height: 3rem;
   }
 
   html.dashboard-shell [data-slot="input"]::placeholder {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   html.dashboard-shell [data-slot="tabs-trigger"] {
@@ -349,8 +294,8 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.375rem;
-    max-width: 55%;
+    gap: 0.5rem;
+    max-width: 60%;
   }
 
   html.dashboard-shell .mobile-hero-actions .pill-segment,
@@ -360,39 +305,48 @@
   }
 }
 
-/* Brand-hero actions: keep outside the mobile media query so the
-   lg:hidden bar still restyles outline/card buttons on any viewport
-   that shows MobileTopBar. */
+/* Top-bar actions: square white icon tiles (Parcelio edit / QR buttons).
+   Kept outside the media query so the lg:hidden bar restyles any button. */
 .mobile-brand-hero .mobile-hero-actions :is(button, a, [role="button"]) {
   position: relative;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  height: 2.25rem !important;
-  width: 2.25rem !important;
+  height: 2.5rem !important;
+  width: 2.5rem !important;
   min-height: 0 !important;
   min-width: 0 !important;
   padding: 0 !important;
   gap: 0 !important;
   overflow: hidden;
   flex-shrink: 0;
-  border-width: 0 !important;
-  border-radius: 9999px !important;
-  background: oklch(1 0 0 / 0.15) !important;
-  background-color: oklch(1 0 0 / 0.15) !important;
-  color: oklch(1 0 0) !important;
-  box-shadow: 0 0 0 1px oklch(1 0 0 / 0.25) !important;
+  border: 1px solid rgb(16 24 40 / 0.04) !important;
+  border-radius: 0.875rem !important;
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+.dark .mobile-brand-hero .mobile-hero-actions :is(button, a, [role="button"]) {
+  border-color: rgb(255 255 255 / 0.08) !important;
+}
+
+.mobile-brand-hero
+  .mobile-hero-actions
+  :is(button, a, [role="button"])[data-variant="default"] {
+  border-color: transparent !important;
+  background: var(--primary-gradient) !important;
+  color: #ffffff !important;
+  box-shadow: var(--shadow-primary) !important;
 }
 
 .mobile-brand-hero .mobile-hero-actions :is(button, a, [role="button"]):hover {
-  background: oklch(1 0 0 / 0.22);
-  background-color: oklch(1 0 0 / 0.22);
-  color: oklch(1 0 0);
+  background-color: var(--accent);
 }
 
 .mobile-brand-hero .mobile-hero-actions :is(button, a, [role="button"]) svg {
-  width: 1rem;
-  height: 1rem;
+  width: 1.125rem;
+  height: 1.125rem;
   flex-shrink: 0;
   color: inherit;
   stroke: currentColor;
@@ -417,6 +371,6 @@
 @media (max-width: 1023px) and (hover: none) {
   html.dashboard-shell .surface-card-interactive:hover {
     transform: none;
-    box-shadow: var(--shadow-native-float);
+    box-shadow: var(--shadow-card);
   }
 }

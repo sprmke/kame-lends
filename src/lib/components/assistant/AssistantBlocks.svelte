@@ -37,8 +37,8 @@
 					<div
 						class={[
 							'rounded-xl border border-border/55 bg-card px-3 py-2.5',
-							stat.tone === 'warning' ? 'border-amber-500/30 bg-amber-50/40 dark:bg-amber-950/15' : '',
-							stat.tone === 'positive' ? 'border-emerald-500/20 bg-emerald-50/30 dark:bg-emerald-950/10' : ''
+							stat.tone === 'warning' ? 'border-warning/30 bg-warning-soft' : '',
+							stat.tone === 'positive' ? 'border-success/30 bg-success-soft' : ''
 						]}
 					>
 						<p class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
@@ -84,14 +84,14 @@
 						</p>
 					{/if}
 				</div>
-				<ArrowUpRight class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+				<ArrowUpRight class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary-strong" />
 			</a>
 		{:else if block.type === 'callout'}
 			<div
 				class={[
 					'flex gap-2 rounded-xl border px-3 py-2.5 text-[11.5px] leading-snug',
 					block.tone === 'warn'
-						? 'border-amber-500/30 bg-amber-50/50 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200'
+						? 'border-warning/30 bg-warning-soft text-warning'
 						: 'border-border/60 bg-muted/30 text-muted-foreground'
 				]}
 			>
@@ -106,13 +106,13 @@
 				</div>
 			</div>
 		{:else if block.type === 'choice'}
-			<div class="rounded-xl border border-border/60 bg-card p-3">
-				<p class="text-[12.5px] font-medium">{block.prompt}</p>
+			<div class="rounded-2xl bg-muted/70 p-3">
+				<p class="text-[13px] font-semibold">{block.prompt}</p>
 				<div class="mt-2 flex flex-wrap gap-1.5">
 					{#each block.options as option}
 						<button
 							type="button"
-							class="native-press rounded-lg border border-border/70 bg-background px-2.5 py-1.5 text-left text-[11.5px] font-medium hover:border-primary/50 hover:bg-primary/5"
+							class="native-press min-h-10 rounded-xl border border-border bg-card px-3 py-2 text-left text-[13px] font-medium hover:border-primary/50 hover:bg-primary-soft"
 							onclick={() => onAsk?.(option.value)}
 						>
 							{option.label}
@@ -127,7 +127,7 @@
 					{#if action.href}
 						<a
 							href={action.href}
-							class="native-press inline-flex min-h-8 items-center gap-1 rounded-full border border-border/70 bg-background px-3 py-1 text-[11px] font-medium hover:border-primary/50 hover:bg-primary/5"
+							class="native-press inline-flex min-h-10 items-center gap-1 rounded-full border border-primary/45 bg-card px-3.5 py-1.5 text-[13px] font-semibold text-primary-strong hover:bg-primary-soft"
 						>
 							{action.label}
 							<ArrowUpRight class="size-3" />
@@ -135,7 +135,7 @@
 					{:else}
 						<button
 							type="button"
-							class="native-press inline-flex min-h-8 items-center rounded-full border border-border/70 bg-background px-3 py-1 text-[11px] font-medium hover:border-primary/50 hover:bg-primary/5"
+							class="native-press inline-flex min-h-10 items-center rounded-full border border-primary/45 bg-card px-3.5 py-1.5 text-[13px] font-semibold text-primary-strong hover:bg-primary-soft"
 							onclick={() => onAsk?.(action.message ?? action.label)}
 						>
 							{action.label}
@@ -150,7 +150,7 @@
 					{#if source.href}
 						<a
 							href={source.href}
-							class="inline-flex max-w-[14rem] items-center gap-1 truncate rounded-full bg-muted/70 px-2 py-0.5 text-[10.5px] font-medium text-foreground hover:bg-primary/10 hover:text-primary"
+							class="inline-flex max-w-[14rem] items-center gap-1 truncate rounded-full bg-muted/70 px-2 py-0.5 text-[10.5px] font-medium text-foreground hover:bg-primary/10 hover:text-primary-strong"
 						>
 							<span class="text-muted-foreground">{SOURCE_LABEL[source.type]}</span>
 							<span class="truncate">{maskPrices(source.label ?? String(source.id))}</span>

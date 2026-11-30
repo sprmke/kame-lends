@@ -26,7 +26,7 @@
 {/snippet}
 
 {#snippet interestOverview()}
-	<Card.Root class="border-primary/20 bg-primary/5">
+	<Card.Root>
 		<Card.Header class="pb-3">
 			<div class="flex items-center gap-2">
 				<Skeleton class="h-5 w-5 rounded-sm" />
@@ -36,7 +36,7 @@
 		<Card.Content class="space-y-4">
 			<div class={cn(ODD_LAST_TWO_COL_GRID_UNTIL_MD, 'grid grid-cols-2 gap-3 md:grid-cols-3')}>
 				{#each Array.from({ length: 9 }) as _, index (index)}
-					<div class="rounded-lg border bg-background p-3">
+					<div class="rounded-2xl bg-muted p-3.5">
 						<Skeleton class="mb-1 h-3.5 w-24 max-w-full" />
 						<Skeleton class="h-5 w-28 max-w-full" />
 					</div>
@@ -50,7 +50,7 @@
 				</div>
 				<div class="space-y-1.5">
 					{#each Array.from({ length: scheduleRows }) as _, index (index)}
-						<div class="flex items-start justify-between gap-3 rounded border bg-background p-3">
+						<div class="flex items-start justify-between gap-3 rounded-xl bg-muted/70 px-3.5 py-3">
 							<div class="flex min-w-0 items-center gap-2">
 								<Skeleton class="h-4 w-7" />
 								<Skeleton class="h-4 w-24" />

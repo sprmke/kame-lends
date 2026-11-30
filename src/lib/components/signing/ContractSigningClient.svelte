@@ -25,7 +25,7 @@
 	import { clearLoanClientCaches } from '$lib/composables/loan-detail-client-cache';
 	import { persistImageDataUrl } from '$lib/storage-upload-client';
 	import { imagePreviewSrc } from '$lib/storage-reference';
-	import { CheckCircle2, Loader2 } from 'lucide-svelte';
+	import { CheckCircle2, Clock, Loader2 } from 'lucide-svelte';
 
 	export interface ContractSigningPayload {
 		partyRole: SigningPartyRole;
@@ -176,12 +176,15 @@
 			showBack={canNavigateBack.matches}
 			onBack={handleBack}
 		/>
-		<Card.Root class="rounded-3xl border-chart-5/30 bg-chart-5/10 shadow-sm">
-			<Card.Content class="text-base leading-relaxed text-chart-5/90">
-				This signing link is no longer valid. Please contact the loan administrator to request a new
-				link.
-			</Card.Content>
-		</Card.Root>
+		<section class="surface-card flex flex-col items-center gap-3 px-6 py-10 text-center">
+			<span class="icon-tile-lg bg-warning-soft text-warning" aria-hidden="true">
+				<Clock />
+			</span>
+			<p class="font-display text-lg font-bold">This link has expired</p>
+			<p class="max-w-sm text-sm leading-relaxed text-muted-foreground">
+				Ask the loan admin to send you a new signing link.
+			</p>
+		</section>
 	</div>
 {:else if data.signedAt}
 	<div class="mx-auto w-full max-w-5xl space-y-4 sm:space-y-5 md:space-y-6">
@@ -194,17 +197,17 @@
 				<Badge variant="secondary" class="px-2 py-0.5 text-[11px]">{roleLabel}</Badge>
 			{/snippet}
 		</PageBackHeader>
-		<Card.Root class="rounded-2xl border-chart-2/25 bg-chart-2/10 sm:rounded-3xl">
-			<Card.Content class="flex items-start gap-3 p-5 sm:gap-4 sm:p-6 md:p-7">
-				<CheckCircle2 class="mt-0.5 h-5 w-5 shrink-0 text-chart-2 sm:h-6 sm:w-6" />
-				<div class="space-y-1">
-					<p class="text-lg font-semibold text-chart-2 sm:text-xl">Signature Recorded</p>
-					<p class="text-sm leading-relaxed text-chart-2/90 sm:text-base">
-						{getSignedConfirmationMessage(data.partyRole, displayName)}
-					</p>
-				</div>
-			</Card.Content>
-		</Card.Root>
+		<section class="surface-card flex items-start gap-4 p-5 sm:p-6">
+			<span class="icon-tile bg-success-soft text-success" aria-hidden="true">
+				<CheckCircle2 />
+			</span>
+			<div class="min-w-0 space-y-1">
+				<p class="font-display text-lg font-bold sm:text-xl">Signature Recorded</p>
+				<p class="text-sm leading-relaxed text-muted-foreground sm:text-base">
+					{getSignedConfirmationMessage(data.partyRole, displayName)}
+				</p>
+			</div>
+		</section>
 		<Card.Root class="overflow-hidden rounded-3xl shadow-sm">
 			<Card.Header class="space-y-1 p-5 pb-3 sm:p-6 sm:pb-4 md:p-7 md:pb-5">
 				<Card.Title class="text-base sm:text-lg">Signed Contract Preview</Card.Title>
@@ -271,7 +274,7 @@
 
 						{#if signatureMode === 'saved' && savedSignaturePreview}
 							<div
-								class="flex min-h-40 items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-white p-4"
+								class="flex min-h-40 items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-[#f7f7f8] p-4 dark:bg-[#d4d6db]"
 							>
 								<img
 									src={savedSignaturePreview}

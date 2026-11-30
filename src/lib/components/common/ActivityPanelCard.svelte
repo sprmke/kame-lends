@@ -34,19 +34,24 @@
 	}: Props = $props();
 </script>
 
-<Card.Root class={cn('flex h-full flex-col overflow-hidden border-border/60', className)}>
-	<Card.Header class="space-y-0 pb-2">
+<Card.Root class={cn('flex h-full flex-col overflow-hidden', className)}>
+	<Card.Header class="space-y-0 pb-1">
 		<div class="flex items-center justify-between gap-2">
 			<div class="min-w-0">
 				<div class="flex min-w-0 items-center gap-2">
-					<Card.Title class="text-sm leading-snug font-medium">{title}</Card.Title>
+					{#if Icon && !(viewAllHref && viewAllLabel)}
+						<div class={cn('icon-well-sm', accentClassName)}>
+							<Icon class={cn('h-4 w-4', iconClassName)} />
+						</div>
+					{/if}
+					<Card.Title class="text-[15px] leading-snug font-bold">{title}</Card.Title>
 					{#if count > 0}
 						<button
 							type="button"
 							onclick={onViewAllClick}
 							class={cn(
-								'touch-hit rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors',
-								onViewAllClick && 'cursor-pointer hover:bg-primary/10 hover:text-primary'
+								'touch-hit rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground transition-colors',
+								onViewAllClick && 'cursor-pointer hover:bg-primary-soft hover:text-primary-strong'
 							)}
 							title={`View all ${title.toLowerCase()}`}
 						>
@@ -66,10 +71,14 @@
 				>
 					{viewAllLabel}
 				</a>
-			{:else if Icon}
-				<div class={cn('icon-well-xs', accentClassName)}>
-					<Icon class={cn('h-3 w-3', iconClassName)} />
-				</div>
+			{:else if onViewAllClick && count > 0}
+				<button
+					type="button"
+					onclick={onViewAllClick}
+					class="touch-hit shrink-0 cursor-pointer text-[13px] font-semibold text-primary-strong hover:underline"
+				>
+					See all
+				</button>
 			{/if}
 		</div>
 	</Card.Header>

@@ -5,7 +5,7 @@
 
 ## Behavior
 
-- Shows one bank loan: **Bank Loan Summary**, payment schedule, and edit/delete for workspace admins.
+- Shows one bank loan: dark wallet-style **Bank Loan Summary** (`hero-dark`: Principal, interval pill, Interest Rate / Duration / Start Date), optional fees/notes card, payment schedule, and edit/delete for workspace admins.
 - Payment rows: **Mark paid** records an installment; **Consolidate** merges partial payments into the first row (its id survives) and soft-deletes the rest. Deleting a payment soft-deletes it.
 - Editing the schedule keeps any period that still has payment history; only empty, out-of-term periods are removed.
 - Back label: **Back to Bank Loans**. Delete confirm: **Delete bank loan?**

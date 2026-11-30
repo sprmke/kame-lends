@@ -13,8 +13,8 @@
 		"client_mode": "navigate-existing"
 	},
 	"prefer_related_applications": false,
-	"background_color": "#faf8f5",
-	"theme_color": "#faf8f5",
+	"background_color": "#f6f7f9",
+	"theme_color": "#f6f7f9",
 	"categories": ["finance", "business", "productivity"],
 	"icons": [
 		{

@@ -219,7 +219,7 @@
 <div class="dashboard-stack">
 	{#if isGroupViewer}
 		<div
-			class="rounded-md border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-sm text-sky-900 dark:text-sky-100"
+			class="rounded-md border border-info/30 bg-info-soft px-3 py-2 text-sm text-info"
 		>
 			Shared with you through {viaGroupLabel ? formatText(viaGroupLabel) : 'a group'} · Read-only
 			{#if access?.viaGroupIds?.[0]}
@@ -262,17 +262,17 @@
 		<Card.Header>
 			<Card.Title>Loan Details</Card.Title>
 		</Card.Header>
-		<Card.Content class="space-y-3">
-			<div class="grid gap-3 sm:grid-cols-2">
-				<div class="space-y-1">
+		<Card.Content>
+			<div class="detail-grid">
+				<div class="detail-item">
 					<p class="text-caption">Borrower</p>
 					<p class="text-sm font-medium">{formatText(loan.borrower?.name ?? '-')}</p>
 				</div>
-				<div class="space-y-1">
+				<div class="detail-item">
 					<p class="text-caption">Loan Name</p>
 					<p class="text-sm font-medium">{formatText(loan.loanName)}</p>
 				</div>
-				<div class="space-y-1">
+				<div class="detail-item">
 					<p class="text-caption">Type</p>
 					<Badge
 						variant={getLoanTypeBadge(loan.type).variant}
@@ -281,11 +281,11 @@
 						{formatText(loan.type)}
 					</Badge>
 				</div>
-				<div class="space-y-1">
+				<div class="detail-item">
 					<p class="text-caption">Due Date</p>
 					<p class="text-sm font-medium">{formatDate(loan.dueDate)}</p>
 				</div>
-				<div class="space-y-1">
+				<div class="detail-item">
 					<p class="text-caption">Status</p>
 					<Badge
 						variant={getLoanStatusBadge(loan.status).variant}
@@ -294,16 +294,16 @@
 						{formatText(loan.status)}
 					</Badge>
 				</div>
-				<div class="space-y-1">
+				<div class="detail-item">
 					<p class="text-caption">Free Lot (sqm)</p>
 					<p class="text-sm font-medium">{loan.freeLotSqm ? formatSqm(loan.freeLotSqm) : '-'}</p>
 				</div>
-				<div class="space-y-1">
+				<div class="detail-item">
 					<p class="text-caption">Duration</p>
 					<p class="text-sm font-medium">{formatText(duration)}</p>
 				</div>
 				{#if SHOW_GROUPS_UI}
-					<div class="space-y-1">
+					<div class="detail-item">
 						<p class="text-caption">Groups</p>
 						{#if groupBadges.length > 0}
 							<GroupBadgeList
@@ -316,12 +316,12 @@
 						{/if}
 					</div>
 				{/if}
-			</div>
-			<div class="space-y-1">
+				<div class="detail-item detail-item-block sm:col-span-2">
 				<p class="text-caption">Notes</p>
 				<p class="text-sm font-medium whitespace-pre-wrap">
 					{loan.notes ? formatText(loan.notes) : '-'}
 				</p>
+				</div>
 			</div>
 		</Card.Content>
 	</Card.Root>

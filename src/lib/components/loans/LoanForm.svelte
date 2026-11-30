@@ -1352,7 +1352,7 @@
 					{#snippet header({ select })}
 						<button
 							type="button"
-							class="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium text-primary hover:bg-accent"
+							class="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium text-primary-strong hover:bg-accent"
 							onclick={() => select('new')}
 						>
 							<UserPlus class="h-4 w-4" />
@@ -1860,6 +1860,7 @@
 		uniqueInvestors={loanSummary.uniqueInvestors}
 		borrowerCount={borrowerId ? 1 : 0}
 		balance={loanSummary.balance}
+		hero={false}
 	/>
 
 	<LoanContractDraftPreview

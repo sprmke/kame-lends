@@ -2,22 +2,22 @@ import type { ApexOptions } from "apexcharts";
 
 export const CHART_HEIGHT = 280;
 export const PIE_SIZE = 240;
-export const CHART_FONT = "Figtree, ui-sans-serif, system-ui, sans-serif";
+export const CHART_FONT = "Roboto, ui-sans-serif, system-ui, sans-serif";
 
 export const CHART_PALETTE = {
-  primary: "#fb9f44",
-  teal: "#34b39a",
-  coral: "#dc6b6b",
-  violet: "#7c6dcb",
-  gold: "#d4a535",
+  primary: "#ff7a1b",
+  teal: "#22a35a",
+  coral: "#e5484d",
+  violet: "#3885f1",
+  gold: "#f2b84b",
 };
 
 const CHART_PALETTE_DARK = {
-  primary: "#fb9f44",
-  teal: "#34b39a",
-  coral: "#dc6b6b",
-  violet: "#7c6dcb",
-  gold: "#d4a535",
+  primary: "#ff7a1b",
+  teal: "#3ccf7e",
+  coral: "#f2666a",
+  violet: "#6aa3ff",
+  gold: "#f2b84b",
 };
 
 export const DONUT_RADIUS = 78;

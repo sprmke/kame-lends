@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Kame Lends — Turtle Ledger">
+  <rect width="1024" height="1024" rx="350" fill="#FB9F44"/>
+  <rect x="442" y="176" width="140" height="120" rx="60" fill="#FFF0DE"/>
+  <path fill="#FFF0DE" d="M306 338C244 306 184 322 154 370C136 400 146 432 180 442L314 480L354 402Z"/>
+  <path fill="#FFF0DE" d="M718 338C780 306 840 322 870 370C888 400 878 432 844 442L710 480L670 402Z"/>
+  <path fill="#FFF0DE" d="M322 686L220 760C188 784 190 824 218 842C238 856 262 850 286 830L374 748Z"/>
+  <path fill="#FFF0DE" d="M702 686L804 760C836 784 834 824 806 842C786 856 762 850 738 830L650 748Z"/>
+  <rect x="302" y="282" width="420" height="516" rx="210" fill="#FFFFFF"/>
+  <rect x="382" y="432" width="260" height="42" rx="21" fill="#E4702A"/>
+  <rect x="382" y="550" width="260" height="42" rx="21" fill="#E4702A"/>
+  <path fill="#FFF0DE" d="M512 826L558 780H466L512 826Z"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Kame Lends — Cycle Shell">
+  <rect width="1024" height="1024" rx="350" fill="#FB9F44"/>
+  <path fill="#FFFFFF" d="M500 190C356 196 236 294 202 428L334 464C354 388 420 332 500 322V190Z"/>
+  <path fill="#FFF0DE" d="M538 190V322C618 332 684 388 704 464L836 428C802 294 682 196 538 190Z"/>
+  <path fill="#FFF0DE" d="M202 468C182 610 260 748 390 808L446 686C370 650 324 570 334 490L202 468Z"/>
+  <path fill="#FFFFFF" d="M836 468L704 490C714 570 668 650 592 686L648 808C778 748 856 610 836 468Z"/>
+  <path fill="#FFFFFF" d="M512 380L628 448V582L512 650L396 582V448L512 380Z"/>
+  <circle cx="512" cy="515" r="48" fill="#E4702A"/>
+</svg>

@@ -88,7 +88,7 @@
 		{/if}
 		{#if moreFilters && onToggleMoreFilters}
 			<Button
-				variant={showMoreFilters ? 'secondary' : 'outline'}
+				variant={showMoreFilters ? 'inverse' : 'outline'}
 				size="sm"
 				class="relative shrink-0 px-3 whitespace-nowrap"
 				aria-label={showMoreFilters ? 'Less filters' : 'More filters'}

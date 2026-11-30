@@ -24,7 +24,6 @@
 	import { tick } from 'svelte';
 	import {
 		THEME_COLOR_DARK,
-		THEME_COLOR_DASHBOARD,
 		THEME_COLOR_LIGHT,
 		THEME_STORAGE_KEY
 	} from '$lib/theme/preferences';
@@ -125,11 +124,7 @@
 			listRoutes.has(destinationPath)
 	);
 
-	const themeColors = $derived(
-		data.session?.user
-			? { light: THEME_COLOR_DASHBOARD, dark: THEME_COLOR_DASHBOARD }
-			: { light: THEME_COLOR_LIGHT, dark: THEME_COLOR_DARK }
-	);
+	const themeColors = { light: THEME_COLOR_LIGHT, dark: THEME_COLOR_DARK };
 
 	const hasGroupsColumn = $derived(
 		SHOW_GROUPS_UI &&

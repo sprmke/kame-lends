@@ -74,7 +74,7 @@
 					<p
 						class={cn(
 							'font-medium tabular-nums',
-							transaction.direction === 'In' ? 'text-emerald-600' : 'text-rose-600'
+							transaction.direction === 'In' ? 'text-success' : 'text-destructive'
 						)}
 					>
 						{transaction.direction === 'In' ? '+' : '-'}

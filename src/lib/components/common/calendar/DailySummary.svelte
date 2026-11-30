@@ -70,11 +70,11 @@
 	<div class="mb-2 min-w-0 rounded border border-border bg-muted/30 {classes.container}">
 		{#if totalOut > 0}
 			<div class="flex min-w-0 items-center justify-between gap-1">
-				<span class="shrink-0 font-semibold text-rose-600 dark:text-rose-400">
+				<span class="shrink-0 font-semibold text-destructive">
 					{size === 'lg' ? 'Total Out:' : 'Out:'}
 				</span>
 				<span
-					class="truncate font-bold text-rose-600 tabular-nums dark:text-rose-400 {size === 'lg'
+					class="truncate font-bold text-destructive tabular-nums {size === 'lg'
 						? 'text-lg'
 						: ''}"
 				>
@@ -84,11 +84,11 @@
 		{/if}
 		{#if totalIn > 0}
 			<div class="flex min-w-0 items-center justify-between gap-1">
-				<span class="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
+				<span class="shrink-0 font-semibold text-success">
 					{size === 'lg' ? 'Total In:' : 'In:'}
 				</span>
 				<span
-					class="truncate font-bold text-emerald-600 tabular-nums dark:text-emerald-400 {size === 'lg'
+					class="truncate font-bold text-success tabular-nums {size === 'lg'
 						? 'text-lg'
 						: ''}"
 				>
@@ -105,8 +105,8 @@
 				<span class="shrink-0 font-semibold text-foreground">Net:</span>
 				<span
 					class="truncate font-bold tabular-nums {totalIn - totalOut >= 0
-						? 'text-emerald-600 dark:text-emerald-400'
-						: 'text-rose-600 dark:text-rose-400'} {size === 'lg' ? 'text-lg' : ''}"
+						? 'text-success'
+						: 'text-destructive'} {size === 'lg' ? 'text-lg' : ''}"
 				>
 					{formatCurrency(totalIn - totalOut)}
 				</span>

@@ -52,6 +52,7 @@
 <GridListCardShell
 	{viewHref}
 	{actionItems}
+	openLabel="Open {formatText(debt.name)}"
 	onQuickView={onQuickView ? () => onQuickView(debt) : undefined}
 >
 	{#snippet header()}

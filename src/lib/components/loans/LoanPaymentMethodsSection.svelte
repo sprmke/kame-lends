@@ -95,7 +95,7 @@
 						<div class="space-y-1">
 							<p class="text-caption">QR code</p>
 							<div
-								class="mx-auto max-w-xs overflow-hidden rounded-md border border-border bg-white p-3"
+								class="mx-auto max-w-xs overflow-hidden rounded-md border border-border bg-[#f7f7f8] p-3 dark:bg-[#d4d6db]"
 							>
 								<img
 									src={imagePreviewSrc(method.qrCodeUrl)}

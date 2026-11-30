@@ -22,9 +22,9 @@
 	};
 
 	const iconTones: Record<ErrorIconKind, string> = {
-		denied: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+		denied: 'bg-warning-soft text-warning',
 		missing: 'bg-muted text-muted-foreground',
-		signin: 'bg-primary/15 text-primary',
+		signin: 'bg-primary/15 text-primary-strong',
 		crash: 'bg-destructive/15 text-destructive'
 	};
 

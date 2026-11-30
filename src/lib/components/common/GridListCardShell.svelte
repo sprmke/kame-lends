@@ -6,10 +6,7 @@
 	import { MoreVertical } from 'lucide-svelte';
 	import { cn } from '$lib/utils';
 	import type { RowActionItem } from '$lib/components/common/action-buttons';
-	import {
-		activateGridCard,
-		handleGridCardKeydown
-	} from '$lib/components/common/grid-list-card-mobile';
+	import { shouldIgnoreGridCardTap } from '$lib/components/common/grid-list-card-mobile';
 
 	interface Props {
 		viewHref: string;
@@ -20,6 +17,8 @@
 		contentClass?: string;
 		/** Extra selectors for tap-ignore (e.g. loan bulk select). */
 		ignoreSelectors?: string[];
+		/** Accessible name for the card open control. */
+		openLabel?: string;
 		header: Snippet;
 		children: Snippet;
 	}
@@ -30,50 +29,58 @@
 		onQuickView,
 		class: className,
 		headerClass,
-		contentClass = 'flex-1 space-y-2 px-3 pt-0 pb-2.5',
+		contentClass = 'flex-1 space-y-3 px-4 pt-0 pb-4',
 		ignoreSelectors = [],
+		openLabel = 'Open details',
 		header,
 		children
 	}: Props = $props();
 
 	const hasMenu = $derived(actionItems.length > 0);
-
-	function handleActivate(event: MouseEvent | KeyboardEvent) {
-		activateGridCard(event, () => onQuickView?.(), ignoreSelectors);
-	}
-
 	const cardInteractive = $derived(Boolean(onQuickView));
+
+	function handleOpen(event: MouseEvent) {
+		if (shouldIgnoreGridCardTap(event, ignoreSelectors)) return;
+		onQuickView?.();
+	}
 </script>
 
 <Card.Root
 	class={cn(
-		'flex h-full flex-col overflow-hidden transition-colors hover:border-primary/20',
+		'relative flex h-full flex-col gap-3 overflow-hidden transition-[border-color,box-shadow] hover:border-primary/25 hover:shadow-[var(--shadow-elevated-lg)]',
 		cardInteractive && 'cursor-pointer native-press',
 		className
 	)}
-	role={cardInteractive ? 'button' : undefined}
-	tabindex={cardInteractive ? 0 : undefined}
-	onclick={handleActivate}
-	onkeydown={(event) => handleGridCardKeydown(event, handleActivate)}
 >
-	<Card.Header class={cn('relative px-3 pt-3 pb-0', headerClass)}>
+	{#if cardInteractive}
+		<!-- Sibling open control (not a wrapping role=button) so overflow menus stay valid. -->
+		<button
+			type="button"
+			class="absolute inset-0 z-0 rounded-[inherit]"
+			aria-label={openLabel}
+			onclick={handleOpen}
+		></button>
+	{:else if viewHref}
+		<a href={viewHref} class="absolute inset-0 z-0 rounded-[inherit]" aria-label={openLabel}></a>
+	{/if}
+
+	<Card.Header class={cn('relative z-10 px-4 pt-4 pb-0', headerClass)}>
 		{#if hasMenu}
 			<div
-				class="absolute top-3 right-3 z-10"
+				class="absolute top-3 right-2 z-20"
 				data-grid-card-actions
 				onclick={(event) => event.stopPropagation()}
 				onkeydown={(event) => event.stopPropagation()}
-				role="presentation"
 			>
 				<ResponsiveOverflowMenu items={actionItems} ariaLabel="More actions" sheetTitle="Actions">
 					{#snippet trigger({ props })}
 						<Button
 							{...props}
-							variant="outline"
+							variant="ghost"
 							size="sm"
 							title="More actions"
 							aria-label="More actions"
-							class="touch-target min-h-11 min-w-11 shrink-0 rounded-full border-border/60 px-0 shadow-none"
+							class="touch-target min-h-11 min-w-11 shrink-0 rounded-full px-0 text-muted-foreground"
 						>
 							<MoreVertical />
 						</Button>
@@ -81,11 +88,11 @@
 				</ResponsiveOverflowMenu>
 			</div>
 		{/if}
-		<div class={cn(hasMenu && 'pr-11')}>
+		<div class={cn('pointer-events-none', hasMenu && 'pr-11')}>
 			{@render header()}
 		</div>
 	</Card.Header>
-	<Card.Content class={contentClass}>
+	<Card.Content class={cn('relative z-10 pointer-events-none', contentClass)}>
 		{@render children()}
 	</Card.Content>
 </Card.Root>

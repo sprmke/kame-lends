@@ -72,7 +72,7 @@
 
 {#if metrics.hasMultiplePeriods}
 	<section
-		class="overflow-hidden rounded-lg border border-border/70 bg-background shadow-none"
+		class="overflow-hidden rounded-2xl bg-muted/70"
 		aria-label="Interest periods"
 	>
 		<Collapsible.Root
@@ -80,12 +80,12 @@
 			onOpenChange={onOpenChange}
 		>
 			<Collapsible.Trigger
-				class="flex w-full items-center gap-2.5 border-b border-border/50 bg-muted/40 px-3 py-2.5 text-left transition-colors hover:bg-muted/55 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+				class="flex min-h-14 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
 			>
 				<div
-					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-violet-500/15 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+					class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info"
 				>
-					<CalendarRange class="h-5 w-5" />
+					<CalendarRange class="h-4 w-4" />
 				</div>
 				<div class="min-w-0 flex-1">
 					<p class="mt-0.5 text-sm font-semibold">Interest periods</p>
@@ -105,7 +105,7 @@
 				/>
 			</Collapsible.Trigger>
 			<Collapsible.Content>
-				<div class="space-y-2.5 bg-muted/10 p-3">
+				<div class="space-y-2 px-2.5 pb-2.5">
 					{#each metrics.sortedPeriodsForMatch as period, pIndex (period.id ?? `p-${pIndex}`)}
 						{@const periodInterest =
 							metrics.periodExpectedById.get(Number(period.id)) ??
@@ -159,9 +159,9 @@
 									: periodStatus === 'Completed' || periodStatus === 'Incomplete'
 										? legacyMatch
 											? formatDate(legacyMatch)
-											: '—'
-										: '—'}
-						<div class="rounded-lg border border-border/60 bg-card px-3 py-3 shadow-sm">
+											: '-'
+										: '-'}
+						<div class="rounded-xl bg-card px-3.5 py-3">
 							<div class="mb-1.5 flex items-center justify-between">
 								<span class="text-xs font-semibold text-muted-foreground">
 									{pIndex === metrics.sortedPeriodsForMatch.length - 1
@@ -246,14 +246,14 @@
 											{#each linkedRowsForPeriod as rp, i (typeof rp.id === 'number' ? `rp-${rp.id}` : `rp-${pid}-${i}`)}
 												<div class="space-y-1.5">
 													<div
-														class="flex items-center gap-2 rounded-md border border-emerald-200/70 bg-background px-2 py-1.5 text-xs dark:border-emerald-900/45"
+														class="flex items-center gap-2 rounded-md border border-success/30 bg-background px-2 py-1.5 text-xs"
 													>
 														<div class="flex min-w-0 flex-1 justify-between gap-2">
 															<span class="truncate text-muted-foreground">
 																{formatDate(rp.receivedDate)}
 															</span>
 															<span
-																class="shrink-0 font-semibold text-emerald-700 tabular-nums dark:text-emerald-400"
+																class="shrink-0 font-semibold text-success tabular-nums"
 															>
 																{formatCurrency(parseFloat(rp.amount) || 0)}
 															</span>
@@ -299,7 +299,7 @@
 											remainingDue > 0 ? remainingDue : periodInterest
 										)}
 									disabled={completingPeriods.has(period.id!)}
-									class="mt-2 h-7 w-full bg-background text-xs"
+									class="mt-2 w-full"
 								>
 									{#if periodStatus === 'Incomplete'}
 										<Pencil class="mr-1.5 h-3 w-3" />
@@ -320,7 +320,7 @@
 									onclick={() =>
 										onEditPayment(pid, periodInterest, linkedRowsForPeriod)}
 									disabled={editingPaymentPeriodIds.has(pid)}
-									class="mt-2 h-7 w-full bg-background text-xs"
+									class="mt-2 w-full"
 								>
 									<Pencil class="mr-1.5 h-3 w-3" />
 									{editingPaymentPeriodIds.has(pid) ? 'Saving…' : 'Edit payment'}
@@ -342,7 +342,7 @@
 							{#each metrics.unlinkedPayments as rp, i (typeof rp.id === 'number' ? `unlinked-${rp.id}` : `unlinked-${i}`)}
 								<div class="space-y-1.5">
 									<div
-										class="flex items-center gap-2 rounded-md border border-sky-200/70 bg-background px-2 py-1.5 text-xs dark:border-sky-900/45"
+										class="flex items-center gap-2 rounded-md border border-info/30 bg-background px-2 py-1.5 text-xs"
 									>
 										<div class="flex min-w-0 flex-1 justify-between gap-2">
 											<span class="truncate text-muted-foreground">
@@ -386,7 +386,7 @@
 	</section>
 {:else}
 	<section
-		class="overflow-hidden rounded-lg border border-border/70 bg-background shadow-none"
+		class="overflow-hidden rounded-2xl bg-muted/70"
 		aria-label="Interest terms"
 	>
 		<Collapsible.Root
@@ -394,12 +394,12 @@
 			onOpenChange={onOpenChange}
 		>
 			<Collapsible.Trigger
-				class="flex w-full items-center gap-2.5 border-b border-border/50 bg-muted/40 px-3 py-2.5 text-left transition-colors hover:bg-muted/55 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+				class="flex min-h-14 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
 			>
 				<div
-					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-violet-500/15 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300"
+					class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info"
 				>
-					<CalendarRange class="h-5 w-5" />
+					<CalendarRange class="h-4 w-4" />
 				</div>
 				<div class="min-w-0 flex-1">
 					<p class="mt-0.5 text-sm font-semibold">Single repayment</p>
@@ -417,9 +417,9 @@
 				/>
 			</Collapsible.Trigger>
 			<Collapsible.Content>
-				<div class="space-y-2.5 bg-muted/10 p-3">
+				<div class="space-y-2 px-2.5 pb-2.5">
 					<div
-						class="space-y-2.5 rounded-md border bg-violet-500/3 p-3 dark:bg-violet-950/20"
+						class="space-y-2.5 rounded-md border bg-info-soft p-3"
 					>
 						<div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
 							<div>
@@ -454,7 +454,7 @@
 										t.interestType
 									)}
 									<div
-										class="flex justify-between gap-2 rounded-md border bg-background px-2 py-1.5 text-xs"
+										class="flex justify-between gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-xs"
 									>
 										<span class="truncate text-muted-foreground">
 											{formatDate(t.sentDate)}
@@ -476,14 +476,14 @@
 								{#each metrics.receivedPayments as rp, idx (`single-rp-${idx}`)}
 									<div class="space-y-1.5">
 										<div
-											class="flex items-center justify-between gap-2 rounded-md border border-emerald-200/60 bg-background px-2 py-1.5 text-xs dark:border-emerald-900/40"
+											class="flex items-center justify-between gap-2 rounded-md border border-success/30 bg-background px-2 py-1.5 text-xs"
 										>
 											<span class="text-muted-foreground">
 												{formatDate(rp.receivedDate)}
 											</span>
 											<div class="flex items-center gap-1">
 												<span
-													class="shrink-0 font-semibold text-emerald-700 tabular-nums dark:text-emerald-400"
+													class="shrink-0 font-semibold text-success tabular-nums"
 												>
 													{formatCurrency(parseFloat(rp.amount) || 0)}
 												</span>

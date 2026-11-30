@@ -36,8 +36,8 @@
 		containerClasses[size],
 		// Same gradient as static/brand/kame-lends-icon.svg (scripts/brand/generate-brand-assets.ts).
 		variant === 'solid' &&
-			'bg-[linear-gradient(135deg,#ffbf73_0%,#fb9f44_50%,#e4702a_100%)] text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.28),var(--shadow-soft)]',
-		variant === 'glass' && 'bg-white/15 text-primary-foreground',
+			'bg-[linear-gradient(135deg,#ff9f55_0%,#ff7a1b_50%,#f4640e_100%)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.28),var(--shadow-primary)]',
+		variant === 'glass' && 'bg-white/15 text-white',
 		className
 	)}
 >

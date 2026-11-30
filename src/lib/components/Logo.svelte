@@ -43,7 +43,7 @@
 
 <span
 	class={cn(
-		'inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground',
+		'inline-flex items-center gap-2.5 font-extrabold tracking-tight text-foreground',
 		sizeClasses[size],
 		animated && 'transition-opacity duration-200 hover:opacity-90',
 		className
@@ -56,6 +56,6 @@
 		/>
 	{/if}
 	<span class="leading-none">
-		{brandPrimary}{#if brandAccent}<span class="text-primary-strong"> {brandAccent}</span>{/if}
+		{brandPrimary}{#if brandAccent}<span class="text-primary-strong">&nbsp;{brandAccent}</span>{/if}
 	</span>
 </span>

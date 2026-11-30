@@ -36,7 +36,7 @@
 <BrowserFrame title="loans">
 	<div class="space-y-3 p-4 sm:p-5">
 		<div>
-			<p class="text-[10px] font-semibold tracking-wider text-primary uppercase">Portfolio</p>
+			<p class="text-[10px] font-semibold tracking-wider text-primary-strong uppercase">Portfolio</p>
 			<h3 class="text-sm font-bold">Loans</h3>
 		</div>
 		<div class="surface-card overflow-hidden">

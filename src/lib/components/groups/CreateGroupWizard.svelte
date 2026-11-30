@@ -529,7 +529,7 @@
 				<Label for="wizard-name">Name</Label>
 				<Input id="wizard-name" bind:value={name} />
 				{#if duplicateName}
-					<p class="text-xs text-amber-700 dark:text-amber-200">
+					<p class="text-xs text-warning">
 						You already have a group with this name.
 					</p>
 				{/if}
@@ -678,7 +678,7 @@
 						<label
 							class={cn(
 								'flex min-h-11 cursor-pointer flex-col gap-1 rounded-lg border border-transparent px-2 py-2 hover:bg-muted/40',
-								selectedLoanIds.includes(loan.id) && 'border-primary/30 bg-primary/5'
+								selectedLoanIds.includes(loan.id) && 'border-primary bg-primary-soft'
 							)}
 						>
 							<div class="flex items-start gap-2">

@@ -37,9 +37,9 @@
 			data-slot="sheet-content"
 			data-side={side}
 			class={cn(
-				'pointer-events-auto fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg',
+				'pointer-events-auto fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-[0_-12px_40px_-12px_rgb(16_24_40/0.25)]',
 				side === 'bottom' &&
-					'inset-x-0 bottom-0 h-auto max-h-[min(92dvh,100%)] overflow-hidden rounded-t-2xl border-t pb-safe-gutter',
+					'inset-x-0 bottom-0 h-auto max-h-[min(92dvh,100%)] overflow-hidden rounded-t-[1.75rem] pb-safe-gutter',
 				side === 'top' && 'inset-x-0 top-0 h-auto border-b',
 				side === 'left' && 'inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm',
 				side === 'right' && 'inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm',
@@ -52,7 +52,7 @@
 					data-slot="sheet-handle"
 					class="relative flex w-full shrink-0 cursor-pointer touch-target items-center justify-center px-3 pt-3 pb-2.5 active:opacity-70"
 				>
-					<div class="h-1 w-10 rounded-full bg-muted-foreground/35" aria-hidden="true"></div>
+					<div class="h-1.5 w-11 rounded-full bg-muted-foreground/25" aria-hidden="true"></div>
 					<span class="sr-only">Close</span>
 				</SheetPrimitive.Close>
 			{/if}

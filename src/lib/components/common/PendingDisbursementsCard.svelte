@@ -26,8 +26,8 @@
 	title="Pending Disbursements"
 	count={disbursements.length}
 	icon={Send}
-	accentClassName="bg-primary/12"
-	iconClassName="text-primary"
+	accentClassName="bg-primary-tint"
+	iconClassName="text-primary-strong"
 	onViewAllClick={() => (window.location.href = '/loans?view=table')}
 >
 	{#if displayItems.length === 0}

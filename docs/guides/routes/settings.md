@@ -7,9 +7,9 @@
 
 **Page header:** `PageHeader` title **Settings** plus subtitle from `PAGE_DESCRIPTIONS.settings` (`src/lib/page-descriptions.ts`).
 
-Account summary card (title **Account**, name / email / **Roles** in a compact grid). **Roles** lists **Owner** (owned lending data) plus party assignments (Investor, Borrower, Witness), not the single `users.role` column. Page title is Settings. On phone, open Settings from the dock profile photo; **More** opens the account sheet (Settings also appears in that nav list).
+**Profile hero:** orange gradient card (`hero-orange`) with avatar, name, email, and a white role pill (**Owner** plus party roles: Investor, Borrower, Witness). Chip nav scrolls to Account, Templates, Payments, Notifications, and Data. Sections are grouped with uppercase `section-label`s (Workspace, Preferences, Admin for platform owner, Data). On phone, open Settings from the dock profile photo; **More** opens the account sheet.
 
-A **Settings sections** anchor row links Account, Templates, Payments, Notifications, and Data. Push notification preferences and **Send test** stay disabled when this browser cannot subscribe (for example missing VAPID keys), with the reason shown once.
+Push notification preferences and **Send test** stay disabled when this browser cannot subscribe (for example missing VAPID keys), with the reason shown once.
 All signed-in users get:
 
 - **Payment methods** — each user manages their own bank/QR rows.
@@ -18,7 +18,7 @@ All signed-in users get:
 - **Notifications** — per-device Web Push opt-in, reminder/activity/signing preferences, **Send test** when subscribed.
 - **Email notifications** — per-user email switches (`user_email_preferences`): master switch; loan and payment updates; signing requests; unsigned contract reminders with **First reminder after** and **Repeat every** days; upcoming due dates with lead-day checkboxes; due today; overdue with **Repeat every** days; and **Show amounts in emails**. **Save** writes `PUT /api/email/preferences`. **Send test** calls `POST /api/email/test` and sends to the signed-in user; it is disabled when Resend is not configured. When email is not configured, the card shows one short read-only line and saving still works. See [`docs/architecture/email-notifications.md`](../../architecture/email-notifications.md).
 - **Contract signing** — checkbox **Auto attach my signature on loans** (`PUT /api/signing/preferences`). Requires a saved e-signature (identity documents or linked party rows). When turned on, unsigned slots on existing loans where you are borrower, lender, or witness are signed with your saved signature; new and updated loans do the same for parties with this setting. Turning it off does not remove signatures already recorded.
-- **Data & maintenance** — **Download my data** (`GET /api/backup?download=true`). JSON omits receipt image blobs (amounts/dates remain). Rate-limited.
+- **Backups** — **Download my data** (`GET /api/backup?download=true`). JSON omits receipt image blobs (amounts/dates remain). Rate-limited.
 
 Platform owner email only:
 
@@ -53,7 +53,7 @@ Any signed-in user. All-users backup is platform owner only.
 | Backup API      | `src/routes/api/backup/+server.ts`, `src/lib/server/backup-data.ts`                         |
 | Due dates / fix | `SyncLoanDueDatesButton`, `FixReceivedPaymentsButton`                                       |
 
-## Data & maintenance (2026-11)
+## Backups and admin cards (2026-11)
 
 - The one-click **Fix received payments** and **Sync loan due dates** buttons are gone. Their endpoints return **410 Gone**.
 - The platform owner sees a read-only **Data health** card backed by `GET /api/admin/money-health`. It reports counts only (no PII) for unlinked payments, receipt-less payments, missing interest periods, zero-allocation loans, zero-capital fixed rows, duplicate period dates, periods or payments left on removed allocations, completed loans with a balance, debt orphan periods, and period/loan status drift against the ledger. Status drift is computed by the same rule as the daily sweep, so already-paid periods are never reported as underpaid.

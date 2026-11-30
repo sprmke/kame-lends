@@ -23,12 +23,12 @@
 			<div class="order-1 lg:order-2">
 				<ScrollReveal>
 					<p class="section-eyebrow">Why {APP_NAME}</p>
-					<h2 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-						Your trusted partner for lending operations
+					<h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+						Made for lending desks
 					</h2>
 					<p class="mt-6 text-lg leading-relaxed text-muted-foreground">
-						We built {APP_NAME} because generic tools don't understand Lot Title loans, investor splits,
-						or the pace of a busy lending desk. You get software that speaks your language.
+						We built {APP_NAME} for Lot Title loans, investor splits, and the pace of a busy lending
+						desk.
 					</p>
 				</ScrollReveal>
 
@@ -36,7 +36,7 @@
 					<ul class="mt-10 space-y-4">
 						{#each points as point}
 							<li class="flex items-start gap-3">
-								<CheckCircle2 class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+								<CheckCircle2 class="mt-0.5 h-5 w-5 shrink-0 text-primary-strong" />
 								<span class="text-muted-foreground">{point}</span>
 							</li>
 						{/each}
@@ -45,7 +45,7 @@
 
 				<ScrollReveal delay={250}>
 					<Button href="/signin" size="lg" class="group mt-10 rounded-2xl px-8">
-						Start managing smarter
+						Get started
 						<ArrowRight class="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
 					</Button>
 				</ScrollReveal>

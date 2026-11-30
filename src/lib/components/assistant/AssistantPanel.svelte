@@ -86,12 +86,12 @@
 </script>
 
 <div class={['relative flex h-full min-h-0 flex-col bg-background', variant === 'page' ? 'h-[calc(100dvh-9rem)] lg:h-[calc(100dvh-3rem)]' : '']}>
-	<header class="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-2.5 py-2">
+	<header class="flex shrink-0 items-center gap-2 border-b border-border bg-card px-3 py-2.5">
 		{#if variant === 'panel' || variant === 'page'}
 			<button
 				type="button"
 				class={[
-					'native-press inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground',
+					'native-press inline-flex size-10 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent',
 					variant === 'page' ? 'lg:hidden' : ''
 				]}
 				aria-label="Conversation history"
@@ -100,18 +100,18 @@
 				<History class="size-4" />
 			</button>
 		{/if}
-		<div class="flex min-w-0 flex-1 items-center gap-1.5">
-			<div class="flex size-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
-				<Sparkles class="size-3" />
+		<div class="flex min-w-0 flex-1 items-center gap-2.5">
+			<div class="btn-gradient flex size-10 shrink-0 items-center justify-center rounded-full text-primary-foreground">
+				<Sparkles class="size-[18px]" />
 			</div>
 			<div class="min-w-0">
-				<p class="truncate text-[12.5px] font-semibold leading-tight">Ask Kame</p>
-				<p class="truncate text-[9.5px] leading-tight text-muted-foreground">Read-only answers</p>
+				<p class="truncate text-[15px] font-bold leading-tight">Ask Kame</p>
+				<p class="mt-0.5 truncate text-xs leading-tight text-muted-foreground">Read-only answers</p>
 			</div>
 		</div>
 		<button
 			type="button"
-			class="native-press inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+			class="native-press inline-flex size-10 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent"
 			aria-label="New chat"
 			onclick={newChat}
 		>
@@ -121,7 +121,7 @@
 			<Button
 				variant="ghost"
 				size="icon"
-				class="size-8 rounded-lg"
+				class="size-10 rounded-full bg-muted"
 				href={store.conversationId ? `/assistant/${store.conversationId}` : '/assistant'}
 				aria-label="Open the full assistant"
 			>
@@ -129,7 +129,7 @@
 			</Button>
 			<button
 				type="button"
-				class="native-press inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+				class="native-press inline-flex size-10 items-center justify-center rounded-full bg-muted text-foreground hover:bg-accent"
 				aria-label="Close assistant"
 				onclick={onClose}
 			>
@@ -144,11 +144,11 @@
 		</div>
 	{:else if !ai.assistantChat}
 		<div class="flex flex-1 flex-col items-center justify-center px-6 text-center">
-			<div class="flex size-10 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-				<Sparkles class="size-5" />
+			<div class="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
+				<Sparkles class="size-6" />
 			</div>
-			<p class="mt-3 text-[13px] font-semibold">Assistant unavailable</p>
-			<p class="mt-1 max-w-[15rem] text-[11.5px] leading-snug text-muted-foreground">
+			<p class="mt-4 text-base font-bold">Assistant unavailable</p>
+			<p class="mt-1 max-w-[16rem] text-[13px] leading-snug text-muted-foreground">
 				Ask Kame is turned off for this account right now.
 			</p>
 		</div>

@@ -382,28 +382,31 @@
 		{@const principalOpen = isSectionOpen(investor.id, 'principal')}
 		{@const interestOpen = isSectionOpen(investor.id, 'interest')}
 
-		<div class="overflow-hidden rounded-lg border border-border/80 bg-card shadow-none">
-			<div
-				class="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/50 px-3 py-2.5"
-			>
-				<div class="min-w-0">
-					<p class="truncate text-base leading-tight font-semibold">{formatText(investor.name)}</p>
+		<div class="overflow-hidden rounded-[1.25rem] border border-border bg-card">
+			<div class="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-3">
+				<div class="flex min-w-0 items-center gap-3">
+					<span class="icon-tile text-sm font-bold" aria-hidden="true">
+						{(investor.name ?? '?').trim().slice(0, 1).toUpperCase()}
+					</span>
+					<div class="min-w-0">
+					<p class="truncate text-[15px] leading-tight font-bold">{formatText(investor.name)}</p>
 					{#if showEmail && investor.email}
 						<p class="mt-0.5 truncate text-xs text-muted-foreground">
 							{formatText(investor.email)}
 						</p>
 					{/if}
+					</div>
 				</div>
 				{#if metrics.isFullyReceived}
 					<Badge
-						class="h-5 shrink-0 border-0 bg-green-600 text-[10px] text-white hover:bg-green-600"
+						class="shrink-0 border-0 bg-success-soft text-[11px] text-success hover:bg-success-soft"
 					>
 						Settled
 					</Badge>
 				{/if}
 			</div>
 
-			<div class="space-y-3 bg-muted/20 p-3">
+			<div class="space-y-2.5 px-3.5 pb-3">
 				<InvestorDisbursementsSection
 					transactions={transactions}
 					{metrics}
@@ -434,8 +437,8 @@
 				/>
 			</div>
 
-			<div class="border-t border-border/60 bg-muted/40 px-3 py-2.5">
-				<p class="mb-2 text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+			<div class="border-t border-border px-3.5 py-3">
+				<p class="section-label mb-2">
 					Investor totals
 				</p>
 				<div class="grid grid-cols-3 gap-x-4 gap-y-2 text-[11px] sm:grid-cols-6">
@@ -466,7 +469,7 @@
 						<p
 							class={cn(
 								'text-sm font-medium tabular-nums',
-								metrics.isFullyReceived && 'text-green-600 dark:text-green-400'
+								metrics.isFullyReceived && 'text-success'
 							)}
 						>
 							{formatCurrency(Math.max(0, metrics.balance))}

@@ -4,6 +4,7 @@ Per-page behavior specs mirroring SvelteKit URLs under `src/routes/`.
 
 | Route                | Guide                                        | Status     |
 | -------------------- | -------------------------------------------- | ---------- |
+| `/`                  | [index.md](./index.md)                       | Documented |
 | `/signin`            | [signin.md](./signin.md)                     | Documented |
 | `/dashboard`         | [dashboard.md](./dashboard.md)               | Documented |
 | `/loans`             | [loans.md](./loans.md)                       | Documented |

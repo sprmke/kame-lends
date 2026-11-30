@@ -35,7 +35,7 @@
 
 <div
 	class={cn(
-		'flex flex-wrap gap-0.5 rounded-xl bg-muted/60 p-0.5 sm:gap-1 sm:rounded-2xl sm:p-1',
+		'segment w-full lg:w-fit',
 		className
 	)}
 	role="tablist"
@@ -46,12 +46,7 @@
 			type="button"
 			role="tab"
 			aria-selected={activeParam === tab.param}
-			class={cn(
-				'shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors sm:rounded-xl sm:px-3 sm:py-2 sm:text-sm',
-				activeParam === tab.param
-					? 'bg-card text-foreground shadow-sm'
-					: 'text-muted-foreground hover:text-foreground'
-			)}
+			class="segment-item flex-1 lg:flex-none"
 			onclick={() => selectScope(tab.param)}
 		>
 			{tab.label}

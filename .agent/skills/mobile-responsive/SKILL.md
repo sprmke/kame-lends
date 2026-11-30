@@ -46,7 +46,14 @@ Under `lg`, list row/card tap navigates to detail route (`/loans/[id]`, etc.), n
 
 ## Popovers (filters, selects)
 
-Filter popovers (`MultiSelectFilter`, `DateRangeFilter`, `SearchableSelect`) are a separate pass. New **action** or **option** menus must use sheets on phone, not floating panels.
+Under `lg`, option pickers open as bottom sheets, not floating panels:
+
+- `SearchableSelect`, `MultiSelectFilter`: Sheet on phone, Popover on desktop.
+- `Select.Content` (bits-ui): `ContentStatic` bottom sheet on phone, anchored Content on desktop.
+- `DateRangeFilter`: Sheet on phone, Popover on desktop.
+- `SingleSelectFilter` uses shared `Select`, so it inherits the sheet behavior.
+
+New **action** or **option** menus must use sheets on phone, not floating panels.
 
 ## Verify
 

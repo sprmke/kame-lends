@@ -34,7 +34,7 @@
 {#if variant === 'segmented'}
 	<div
 		class={cn(
-			'flex w-full rounded-xl border border-border/60 bg-muted/70 p-0.5 shadow-[var(--shadow-elevated)]',
+			'flex w-full rounded-2xl border border-black/[0.035] bg-card p-1 shadow-[var(--shadow-card)] dark:border-white/[0.06]',
 			className
 		)}
 		role="group"
@@ -49,11 +49,11 @@
 				aria-label={label}
 				title={label}
 				class={cn(
-					'relative flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors duration-150',
+					'relative flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold transition-colors duration-150 lg:min-h-9 lg:text-xs',
 					'focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none',
 					'motion-reduce:transition-none',
 					active
-						? 'bg-card text-foreground shadow-[var(--shadow-elevated)]'
+						? 'bg-inverse text-inverse-foreground'
 						: 'text-muted-foreground hover:text-foreground'
 				)}
 			>
@@ -68,7 +68,7 @@
 		onclick={toggleMode}
 		disabled={!mounted}
 		class={cn(
-			'relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border/60 bg-card text-muted-foreground shadow-[var(--shadow-elevated)]',
+			'surface-control relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-2xl text-muted-foreground',
 			'transition-colors duration-150 hover:bg-muted hover:text-foreground',
 			'focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none',
 			'motion-reduce:transition-none disabled:opacity-60',

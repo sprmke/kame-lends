@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button';
 	import { CalendarDays, GanttChart, LayoutGrid, Table as TableIcon } from 'lucide-svelte';
 	import { cn } from '$lib/utils';
 	import type { ViewMode } from '$lib/composables/use-responsive-view-mode.svelte';
@@ -34,23 +33,24 @@
 	]);
 </script>
 
-<div class={cn('pill-segment inline-flex h-11 shrink-0 gap-0.5 p-0.5', className)}>
+<div
+	class={cn(
+		'segment inline-flex h-12 w-fit shrink-0',
+		modes.filter((mode) => !mode.lgOnly).length < 2 && 'max-lg:hidden!',
+		className
+	)}
+>
 	{#each modes as { id, icon: Icon, label, lgOnly }}
-		<Button
+		<button
 			type="button"
-			variant={viewMode === id ? 'secondary' : 'ghost'}
 			onclick={() => onViewModeChange(id)}
-			class={cn(
-				'touch-hit h-10 min-h-0 w-10 shrink-0 rounded-lg p-0 shadow-none',
-				lgOnly && 'hidden lg:inline-flex',
-				viewMode === id && 'bg-muted text-foreground'
-			)}
+			class={cn('segment-item touch-hit size-10 min-h-0! px-0! [&_svg]:size-[18px]', lgOnly && 'max-lg:hidden!')}
 			title="{label} view"
 			disabled={!hasData}
 			aria-label="{label} view"
 			aria-pressed={viewMode === id}
 		>
-			<Icon class="h-3.5 w-3.5" />
-		</Button>
+			<Icon />
+		</button>
 	{/each}
 </div>

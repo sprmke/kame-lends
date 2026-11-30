@@ -15,7 +15,7 @@
 
 <main class="mx-auto w-full max-w-3xl px-5 py-10 sm:py-14 lg:px-8">
 	<header class="space-y-3 border-b border-border/60 pb-6">
-		<p class="text-xs font-semibold tracking-[0.16em] text-primary uppercase">{APP_NAME}</p>
+		<p class="text-xs font-semibold tracking-[0.16em] text-primary-strong uppercase">{APP_NAME}</p>
 		<h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
 		<p class="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">{summary}</p>
 		<p class="text-xs text-muted-foreground">Last updated {updated}</p>

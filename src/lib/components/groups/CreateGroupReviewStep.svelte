@@ -152,7 +152,7 @@
 			{#if investors.length > 0}
 				<div class="space-y-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-3">
 					<div class="flex items-center gap-2 text-sm font-medium">
-						<Users class="size-4 text-primary" aria-hidden="true" />
+						<Users class="size-4 text-primary-strong" aria-hidden="true" />
 						<span>Investors</span>
 						<span class="text-xs font-normal tabular-nums text-muted-foreground">
 							{formatCount(investors.length)}

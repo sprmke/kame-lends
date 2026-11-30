@@ -6,7 +6,8 @@ export const LIST_FILTER_TRIGGER_CLASS =
   "min-w-0 w-[5.75rem] max-w-[34vw] shrink sm:w-[10rem] sm:max-w-none xl:w-[11.25rem]";
 
 /** Full-width trigger inside More Filters grids (overrides LIST_FILTER_TRIGGER_CLASS widths). */
-export const LIST_FILTER_PANEL_TRIGGER_CLASS = "w-full sm:w-full xl:w-full";
+export const LIST_FILTER_PANEL_TRIGGER_CLASS =
+  "w-full max-w-none sm:w-full xl:w-full";
 
 /** Inline list filters visible from `xl` up; duplicated in More Filters on smaller screens. */
 export const LIST_FILTER_DESKTOP_TRIGGER_CLASS =

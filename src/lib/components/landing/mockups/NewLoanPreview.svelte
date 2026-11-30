@@ -7,7 +7,7 @@
 	<div class="space-y-4 p-4 sm:p-5">
 		<div class="flex items-start justify-between gap-3 border-b border-border/40 pb-4">
 			<div class="min-w-0">
-				<p class="text-[10px] font-semibold tracking-wider text-primary uppercase">New loan</p>
+				<p class="text-[10px] font-semibold tracking-wider text-primary-strong uppercase">New loan</p>
 				<h3 class="text-sm font-bold text-foreground">Create Loan</h3>
 				<p class="mt-0.5 text-[10px] text-muted-foreground">
 					Add a new loan with investor allocations
@@ -50,7 +50,7 @@
 			<div class="flex items-center justify-between gap-2">
 				<p class="text-[11px] font-semibold text-foreground">Investors</p>
 				<span
-					class="inline-flex items-center gap-1 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-2 py-1 text-[9px] font-medium text-primary"
+					class="inline-flex items-center gap-1 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-2 py-1 text-[9px] font-medium text-primary-strong"
 				>
 					<UserPlus class="h-3 w-3" />
 					Add investor

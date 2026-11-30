@@ -36,7 +36,7 @@
 				detail: details.principal,
 				amount: stats.currentCapital,
 				icon: Wallet,
-				accentClassName: 'bg-primary/12 text-primary'
+				accentClassName: 'bg-primary/12 text-primary-strong'
 			},
 			{
 				label: 'Total',

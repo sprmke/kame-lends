@@ -268,7 +268,7 @@
 								<img
 									src={imagePreviewSrc(method.qrCodeUrl)}
 									alt={paymentQrAltText(method.bankName)}
-									class="mt-2 max-h-28 rounded-lg border border-border bg-white object-contain p-1"
+									class="mt-2 max-h-28 rounded-lg border border-border bg-[#f7f7f8] object-contain p-1 dark:bg-[#d4d6db]"
 									onerror={(event) => ((event.currentTarget as HTMLElement).hidden = true)}
 								/>
 							{/if}

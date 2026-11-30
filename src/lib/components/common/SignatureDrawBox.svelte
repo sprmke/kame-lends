@@ -151,7 +151,7 @@
 
 <div
 	class={cn(
-		'isolate touch-none overscroll-none rounded-xl border bg-white contain-layout',
+		'isolate touch-none overscroll-none rounded-xl border bg-[#f7f7f8] contain-layout dark:bg-[#d4d6db]',
 		compact ? 'border-border shadow-none' : 'border-2 border-dashed border-primary/50 shadow-sm',
 		className
 	)}

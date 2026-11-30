@@ -88,7 +88,7 @@
 	<div class="border-b-2 border-primary pb-2 sm:pb-3">
 		<p
 			class={cn(
-				'font-bold tracking-widest text-primary uppercase',
+				'font-bold tracking-widest text-primary-strong uppercase',
 				compact ? 'text-xs sm:text-sm' : 'text-xs'
 			)}
 		>
@@ -262,7 +262,7 @@
 						</div>
 					{/if}
 					<div
-						class="mb-2 flex h-12 items-end overflow-hidden rounded border border-border bg-white px-2 py-1 sm:h-16"
+						class="mb-2 flex h-12 items-end overflow-hidden rounded border border-border bg-[#f7f7f8] px-2 py-1 sm:h-16 dark:bg-[#d4d6db]"
 					>
 						{#if imagePreviewSrc(party.eSignatureUrl)}
 							<img

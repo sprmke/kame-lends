@@ -23,6 +23,7 @@
 
 <GridListCardShell
 	{viewHref}
+	openLabel="Open {formatText(transaction.name)}"
 	onQuickView={() => goto(viewHref)}
 	contentClass="flex-1 space-y-3 px-4 pt-0 pb-3"
 	headerClass="px-4 pt-4 pb-1"
@@ -58,7 +59,7 @@
 				<p
 					class={cn(
 						'text-xs font-semibold',
-						transaction.direction === 'In' ? 'text-emerald-600' : 'text-rose-600'
+						transaction.direction === 'In' ? 'text-success' : 'text-destructive'
 					)}
 				>
 					{transaction.direction === 'In' ? '+' : '-'}

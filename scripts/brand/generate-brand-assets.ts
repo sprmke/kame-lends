@@ -16,6 +16,7 @@ import {
   BRAND_REAR_FLIPPER_PATH,
   BRAND_SHELL_PATH,
   BRAND_TAIL_PATH,
+  brandPesoCutout,
   brandScutes,
   type BrandMarkDetail,
 } from "../../src/lib/brand-mark";
@@ -24,18 +25,20 @@ import { APP_DESCRIPTION, APP_NAME } from "../../src/lib/brand";
 const STATIC_DIR = join(import.meta.dir, "../../static");
 const BRAND_DIR = join(STATIC_DIR, "brand");
 
+/** Parcelio primary ramp — keep in sync with BrandIcon + layout.css. */
 const COLORS = {
-  light: "#FFBF73",
-  primary: "#FB9F44",
-  deep: "#E4702A",
-  shadow: "#9A4312",
-  canvas: "#FAF8F5",
-  ink: "#2A1D12",
+  light: "#FF9F55",
+  primary: "#FF7A1B",
+  deep: "#F4640E",
+  shadow: "#AD4907",
+  canvas: "#F6F7F9",
+  ink: "#1E1F23",
 };
 
 /** Mark group contents on the 100×100 grid. `id` keeps mask ids unique per SVG. */
 function markBody(id: string, fill: string, detail: BrandMarkDetail): string {
-  const { hexPoints, seamsPath, seam, limbGap } = brandScutes(detail);
+  const { limbGap } = brandScutes(detail);
+  const peso = brandPesoCutout(detail);
   const h = BRAND_HEAD;
   return `<defs>
   <mask id="${id}-limbs" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
@@ -44,10 +47,10 @@ function markBody(id: string, fill: string, detail: BrandMarkDetail): string {
   </mask>
   <mask id="${id}-shell" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
     <rect width="100" height="100" fill="#fff"/>
-    <g fill="none" stroke="#000" stroke-width="${seam}" stroke-linejoin="round" stroke-linecap="round">
-      <polygon points="${hexPoints}"/>
-      <path d="${seamsPath}"/>
-    </g>
+    <path d="${peso.stem}" fill="#000"/>
+    <path d="${peso.bowl}" fill="#000"/>
+    <path d="${peso.bar1}" fill="#000"/>
+    <path d="${peso.bar2}" fill="#000"/>
   </mask>
 </defs>
 <g fill="${fill}">

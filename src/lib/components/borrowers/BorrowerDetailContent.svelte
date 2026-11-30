@@ -2,7 +2,6 @@
 	import ContactInfoCard from '$lib/components/common/ContactInfoCard.svelte';
 	import SummaryCard from '$lib/components/common/SummaryCard.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
 	import { Badge } from '$lib/components/ui/badge';
 	import { formatDateVeryShort, formatText } from '$lib/format';
 	import { getLoanStatusBadge, getLoanTypeBadge } from '$lib/badge-config';
@@ -12,7 +11,7 @@
 	import { BORROWER_DETAIL_SUMMARY_GRID } from '$lib/summary-grid';
 	import { cn } from '$lib/utils';
 	import { SHOW_GROUPS_UI } from '$lib/feature-flags';
-	import { Folders } from 'lucide-svelte';
+	import { ChevronRight, FileText, Folders } from 'lucide-svelte';
 	import type { BorrowerWithLoans } from '$lib/types';
 
 	interface Props {
@@ -106,48 +105,48 @@
 	{/if}
 
 	{#if borrower.notes}
-		<div class="space-y-1">
-			<p class="text-xs font-semibold text-muted-foreground">Notes</p>
-			<p class="text-sm text-muted-foreground">{borrower.notes}</p>
-		</div>
+		<section class="surface-card space-y-1 p-4 sm:p-5">
+			<h3 class="section-label">Notes</h3>
+			<p class="text-sm whitespace-pre-wrap">{borrower.notes}</p>
+		</section>
 	{/if}
 
 	<div class="space-y-3">
-		<h3 class="text-sm font-semibold">Loans ({loans.length})</h3>
+		<h3 class="section-label">Loans ({loans.length})</h3>
 		{#if loans.length === 0}
-			<Card.Root>
-				<Card.Content class="py-8 text-center text-muted-foreground">No loans yet</Card.Content>
-			</Card.Root>
+			<div class="surface-card flex flex-col items-center gap-3 px-4 py-8 text-center">
+				<span class="icon-tile" aria-hidden="true"><FileText /></span>
+				<p class="text-sm text-muted-foreground">No loans yet</p>
+			</div>
 		{:else}
-			{#each loans as loan (loan.id)}
-				<Card.Root>
-					<Card.Content
-						class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-					>
-						<div class="min-w-0 space-y-1">
-							<p class="truncate font-medium">{formatText(loan.loanName)}</p>
-							<p class="text-sm text-muted-foreground">
-								Due {formatDateVeryShort(loan.dueDate)}
-							</p>
+			<div class="list-group">
+				{#each loans as loan (loan.id)}
+					<a href="/loans/{loan.id}" class="list-row">
+						<span class="icon-tile-sm" aria-hidden="true"><FileText /></span>
+						<div class="min-w-0 flex-1 space-y-1">
+							<p class="truncate text-[15px] font-semibold">{formatText(loan.loanName)}</p>
+							<div class="flex flex-wrap items-center gap-1.5">
+								<span class="text-xs text-muted-foreground">
+									Due {formatDateVeryShort(loan.dueDate)}
+								</span>
+								<Badge
+									variant={getLoanTypeBadge(loan.type).variant}
+									class={cn('text-[10px]', getLoanTypeBadge(loan.type).className)}
+								>
+									{loan.type}
+								</Badge>
+								<Badge
+									variant={getLoanStatusBadge(loan.status).variant}
+									class={cn('text-[10px]', getLoanStatusBadge(loan.status).className)}
+								>
+									{loan.status}
+								</Badge>
+							</div>
 						</div>
-						<div class="flex flex-wrap items-center gap-2">
-							<Badge
-								variant={getLoanTypeBadge(loan.type).variant}
-								class={cn('text-[10px]', getLoanTypeBadge(loan.type).className)}
-							>
-								{loan.type}
-							</Badge>
-							<Badge
-								variant={getLoanStatusBadge(loan.status).variant}
-								class={cn('text-[10px]', getLoanStatusBadge(loan.status).className)}
-							>
-								{loan.status}
-							</Badge>
-							<Button href="/loans/{loan.id}" variant="outline" size="sm">Open</Button>
-						</div>
-					</Card.Content>
-				</Card.Root>
-			{/each}
+						<ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+					</a>
+				{/each}
+			</div>
 		{/if}
 	</div>
 </div>

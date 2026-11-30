@@ -62,7 +62,7 @@
 	const pendingBadgeClass = $derived(
 		cn(
 			shellClass,
-			'border-destructive/45 text-destructive dark:text-red-400',
+			'border-destructive/45 text-destructive',
 			className
 		)
 	);
@@ -71,8 +71,8 @@
 			shellClass,
 			'tabular-nums',
 			complete
-				? 'border-emerald-500/45 text-emerald-800 dark:text-emerald-300'
-				: 'border-amber-500/45 text-amber-800 dark:text-amber-300',
+				? 'border-success/30 text-success'
+				: 'border-warning/30 text-warning',
 			className
 		)
 	);
@@ -123,7 +123,7 @@
 				class={cn(
 					progressBadgeClass,
 					'cursor-pointer transition-colors',
-					complete ? 'hover:bg-emerald-500/10' : 'hover:bg-amber-500/10'
+					complete ? 'hover:bg-success-soft' : 'hover:bg-warning-soft'
 				)}
 			>
 				{progressLabel}
@@ -139,5 +139,5 @@
 		</Badge>
 	{/if}
 {:else if showEmpty}
-	<span class={cn('text-xs text-muted-foreground', className)}>—</span>
+	<span class={cn('text-xs text-muted-foreground', className)}>-</span>
 {/if}

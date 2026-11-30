@@ -5,7 +5,7 @@
 
 ## Behavior
 
-- Shows contact info and witnessed loans (party role, signed date, type/status/due + Open).
+- Shows contact profile card (peach header + call/email) and witnessed loans as tappable list rows (party role, signed date, type/status/due).
 - Edit via header or `?edit=1` (workspace admin only). Uses shared `PartyUserEditForm` (same as borrowers/investors). Hover (or tap on phone) a valid ID preview to Replace or Remove; on a saved signature, Replace, Draw, or Remove. With no signature yet, use Upload or Draw tabs. On phone that opens `EditFormSheet` over the detail.
 - Delete requires zero signing invitations.
 - Desktop list quick-view uses the same content inside `WitnessDetailModal`, including in-modal edit.

@@ -22,7 +22,6 @@
 		resolveMobileDockPathname,
 		type NavCapabilities
 	} from '$lib/nav/app-nav';
-	import { THEME_COLOR_DASHBOARD } from '$lib/theme/preferences';
 	import { useAiStatus } from '$lib/ai-status.svelte';
 	import { ChevronLeft, ChevronRight, LogOut } from 'lucide-svelte';
 	import { mobileDockSlot } from '$lib/stores/mobile-dock-slot.svelte';
@@ -96,13 +95,6 @@
 	);
 </script>
 
-<svelte:head>
-	{#if user && !isPublicChromeless}
-		<meta name="theme-color" content={THEME_COLOR_DASHBOARD} />
-		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-	{/if}
-</svelte:head>
-
 {#if user && !isPublicChromeless}
 	<MobileTopBar>
 		{#snippet actions()}
@@ -135,13 +127,13 @@
 
 	<aside
 		class={cn(
-			'fixed top-4 left-4 z-40 hidden h-[calc(100vh-2rem)] flex-col rounded-[1.75rem] border border-border/50 bg-card/95 shadow-[var(--shadow-elevated-lg)] backdrop-blur-xl transition-[width] duration-300 lg:flex',
+			'fixed top-4 left-4 z-40 hidden h-[calc(100vh-2rem)] flex-col rounded-[1.75rem] border border-black/[0.035] bg-card shadow-[var(--shadow-card)] transition-[width] duration-300 lg:flex dark:border-white/[0.06]',
 			isCollapsed ? 'w-[5.5rem]' : 'w-[17rem]'
 		)}
 	>
 		<div
 			class={cn(
-				'flex h-16 shrink-0 items-center border-b border-border/50',
+				'flex h-[4.5rem] shrink-0 items-center',
 				isCollapsed ? 'justify-center px-2' : 'justify-between px-4'
 			)}
 		>
@@ -157,9 +149,9 @@
 			<button
 				type="button"
 				class={cn(
-					'flex h-8 w-8 items-center justify-center rounded-xl bg-muted/80 text-muted-foreground transition-all duration-200 hover:bg-accent hover:text-foreground',
+					'flex h-8 w-8 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground',
 					isCollapsed &&
-						'absolute top-5 -right-3.5 border border-border/50 bg-card shadow-[var(--shadow-elevated)]'
+						'absolute top-6 -right-3.5 border border-border bg-card shadow-[var(--shadow-card)]'
 				)}
 				aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
 				onclick={() => (isCollapsed = !isCollapsed)}
@@ -169,23 +161,20 @@
 					/>{/if}
 			</button>
 		</div>
-		<nav class={cn('flex-1 overflow-y-auto', isCollapsed ? 'p-2.5' : 'p-4')}>
+		<nav class={cn('flex-1 overflow-y-auto', isCollapsed ? 'px-2.5 py-2' : 'px-4 py-2')}>
 			{#each nav.sidebarGroups as group, groupIndex (group.id)}
 				{#if groupIndex > 0}
 					<div
-						class={cn(
-							'border-t border-border/40',
-							isCollapsed ? 'my-2.5' : 'my-3 first:mt-0'
-						)}
+						class={cn(isCollapsed ? 'mx-2 my-3 border-t border-border' : 'my-4')}
 						role="separator"
 					></div>
 				{/if}
 				{#if group.label && !isCollapsed}
-					<p class="mb-1.5 px-3.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+					<p class="section-label mb-2 px-3">
 						{group.label}
 					</p>
 				{/if}
-				<div class="space-y-1.5">
+				<div class="space-y-1">
 					{#each group.items as item (item.id)}
 						<a
 							href={item.href}
@@ -193,22 +182,22 @@
 							data-sveltekit-preload-code="hover"
 							title={isCollapsed ? item.title : undefined}
 							class={cn(
-								'group relative mb-0.5 flex items-center rounded-2xl py-2.5 text-sm font-medium transition-all duration-200',
+								'group relative flex items-center rounded-2xl py-2 text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
 								isNavActive(pathname, item.href)
-									? 'nav-item-active'
-									: 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-								isCollapsed ? 'justify-center px-2' : 'gap-3 px-3.5'
+									? 'nav-item-active font-semibold'
+									: 'text-muted-foreground hover:bg-muted hover:text-foreground',
+								isCollapsed ? 'justify-center px-2' : 'gap-3 px-2'
 							)}
 						>
 							<div
 								class={cn(
-									'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-200',
+									'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors duration-200',
 									isNavActive(pathname, item.href)
 										? 'nav-item-active-icon'
-										: 'bg-muted/80 group-hover:bg-primary/10'
+										: 'bg-muted group-hover:bg-primary-tint group-hover:text-primary-strong'
 								)}
 							>
-								<item.icon class="h-4 w-4" />
+								<item.icon class="h-[18px] w-[18px]" />
 							</div>
 							{#if !isCollapsed}<span class="truncate font-medium">{item.title}</span>{/if}
 						</a>
@@ -216,7 +205,7 @@
 				</div>
 			{/each}
 		</nav>
-		<div class="border-t border-border/50 p-4">
+		<div class={cn('p-3', !isCollapsed && 'p-4')}>
 			<InstallAppNavButton collapsed={isCollapsed} class="mb-3" />
 			<div class={cn('mb-3', isCollapsed && 'flex justify-center')}>
 				<ThemeToggle variant={isCollapsed ? 'icon' : 'segmented'} class={isCollapsed ? undefined : 'w-full'} />
@@ -224,19 +213,19 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					class={cn(
-						'flex w-full items-center rounded-xl py-2 text-sm font-medium transition-all duration-200 hover:bg-accent',
-						isCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
+						'flex w-full items-center rounded-2xl py-2 text-sm font-medium transition-colors duration-200 hover:bg-accent',
+						isCollapsed ? 'justify-center px-2' : 'gap-3 bg-muted px-2.5 py-2.5'
 					)}
 				>
-					<Avatar.Root class="h-9 w-9 ring-2 ring-primary/20">
+					<Avatar.Root class="h-10 w-10 ring-2 ring-card">
 						<Avatar.Image src={user.image ?? undefined} alt={user.name ?? 'User'} />
-						<Avatar.Fallback class="bg-primary text-sm font-semibold text-primary-ink">
+						<Avatar.Fallback class="bg-primary-tint text-sm font-bold text-primary-strong">
 							{userInitials}
 						</Avatar.Fallback>
 					</Avatar.Root>
 					{#if !isCollapsed}
 						<div class="min-w-0 flex-1 overflow-hidden text-left">
-							<p class="truncate text-sm font-medium">{user.name ?? 'User'}</p>
+							<p class="truncate text-sm font-bold">{user.name ?? 'User'}</p>
 							<p class="truncate text-xs text-muted-foreground">{user.email}</p>
 						</div>
 					{/if}

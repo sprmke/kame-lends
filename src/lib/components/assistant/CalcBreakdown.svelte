@@ -75,7 +75,7 @@
 			aria-label="Copy calculation"
 			onclick={() => void copyText()}
 		>
-			{#if copied}<Check class="size-3.5 text-emerald-600" />{:else}<Copy class="size-3.5" />{/if}
+			{#if copied}<Check class="size-3.5 text-success" />{:else}<Copy class="size-3.5" />{/if}
 		</button>
 	</div>
 	{#if open}
@@ -89,7 +89,7 @@
 						<div class="flex items-start justify-between gap-3 text-[12px]">
 							<div class="min-w-0">
 								{#if line.source?.href}
-									<a class="underline decoration-border underline-offset-2 hover:text-primary" href={line.source.href}>
+									<a class="underline decoration-border underline-offset-2 hover:text-primary-strong" href={line.source.href}>
 										{line.label}
 									</a>
 								{:else}
@@ -116,7 +116,7 @@
 		{#if trace.caveats?.length}
 			<ul class="space-y-1 pt-1">
 				{#each trace.caveats as caveat}
-					<li class="text-[11px] leading-snug text-amber-700 dark:text-amber-400">• {caveat}</li>
+					<li class="text-[11px] leading-snug text-warning">• {caveat}</li>
 				{/each}
 			</ul>
 		{/if}
