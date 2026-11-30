@@ -5,12 +5,10 @@
  * `vercel pull` / `vercel deploy` call the team endpoint before the project
  * endpoint. A project token can read this project and still get 403 on the
  * team, which the CLI reports as "Could not retrieve Project Settings".
- * Upload the git tree and create the deployment through the API instead.
+ * Deploy the checked GitHub commit through the project API instead.
+ * Git sources avoid the per-file upload quota and preserve immutable source.
  */
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync } from "node:fs";
-import path from "node:path";
 
 const token = process.env.VERCEL_TOKEN;
 const orgId = process.env.VERCEL_ORG_ID;
@@ -58,15 +56,14 @@ const message = execFileSync("git", ["log", "-1", "--format=%s"], {
   cwd: root,
   encoding: "utf8",
 }).trim();
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root })
-  .toString()
-  .split("\0")
-  .filter(Boolean)
-  .filter((file) => lstatSync(path.join(root, file)).isFile());
-
 const api = "https://api.vercel.com";
 
-async function vercel(pathname, { method = "GET", body, headers } = {}) {
+/**
+ * @param {string} pathname
+ * @param {RequestInit} [options]
+ */
+async function vercel(pathname, options = {}) {
+  const { method = "GET", body, headers } = options;
   const response = await fetch(`${api}${pathname}`, {
     method,
     headers: {
@@ -98,44 +95,6 @@ async function vercel(pathname, { method = "GET", body, headers } = {}) {
   return payload;
 }
 
-async function mapPool(items, limit, worker) {
-  const queue = items.slice();
-  const runners = Array.from(
-    { length: Math.min(limit, items.length) },
-    async () => {
-      while (queue.length) {
-        const item = queue.shift();
-        await worker(item);
-      }
-    },
-  );
-  await Promise.all(runners);
-}
-
-skipIfMainMovedOn();
-console.log(`→ upload ${files.length} files from ${sha.slice(0, 7)}`);
-
-const uploaded = [];
-let done = 0;
-await mapPool(files, 12, async (file) => {
-  const absolute = path.join(root, file);
-  const bytes = readFileSync(absolute);
-  const digest = createHash("sha1").update(bytes).digest("hex");
-  await vercel(`/v2/files?teamId=${encodeURIComponent(orgId)}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/octet-stream",
-      "x-vercel-digest": digest,
-    },
-    body: bytes,
-  });
-  uploaded.push({ file, sha: digest, size: bytes.length });
-  done += 1;
-  if (done % 200 === 0 || done === files.length) {
-    console.log(`  uploaded ${done}/${files.length}`);
-  }
-});
-
 skipIfMainMovedOn();
 console.log("→ create production deployment");
 const deployment = await vercel(
@@ -147,10 +106,14 @@ const deployment = await vercel(
       name: "pawn-tracker",
       project: projectId,
       target: "production",
-      files: uploaded,
+      // Use the immutable SHA as the source ref. Automatic main Git pushes
+      // remain skipped by vercel-ignore-git-production-build.sh; this request
+      // is issued only by CD after its quality and migration jobs have passed.
+      gitSource: { type: "github", repoId: 1078267419, ref: sha, sha },
       meta: {
         githubCommitSha: sha,
-        githubCommitRef: "main",
+        githubCommitRef: sha,
+        releaseBranch: "main",
         githubCommitOrg: "sprmke",
         githubCommitRepo: "kame-lends",
         githubCommitMessage: message,

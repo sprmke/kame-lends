@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy production via Vercel CLI (used by GitHub Actions CD).
+# Deploy the checked GitHub commit via the Vercel API (GitHub Actions CD).
 # Requires: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
 set -euo pipefail
 

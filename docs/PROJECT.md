@@ -248,3 +248,7 @@ Authoritative spec: [`architecture/money-model.md`](./architecture/money-model.m
 - **Health:** `bun run db:health:money` (read-only) and `GET /api/admin/money-health` (platform owner) report anomalies. Settings no longer has one-click repair buttons; it has a read-only **Data health** card.
 - **Performance:** `bun run perf:lighthouse` (config `lighthouserc.json`, non-blocking CI job) measures dashboard, loans, and investors with an authenticated session.
 - **Tests:** `src/lib/money/**` unit + property tests, `bun run test:unit:tz` (Manila/UTC/US-Pacific), `bun run test:integration` (local Postgres only), Playwright `money-flows` and `a11y` projects.
+
+### Production deployment source
+
+After quality and migrations, CD deploys the checked GitHub SHA through Vercel’s `gitSource` API instead of uploading files individually. This avoids exhausted daily upload quotas; automatic `main` Git builds remain skipped. See `docs/architecture/deployment.md` for the source pinning and latest-main guard.

@@ -63,6 +63,14 @@ After Vercel promote, CD polls `GET /api/health` on production (default `https:/
 
 For an AI release, run the **Production AI probe** workflow (manual `workflow_dispatch`). It pulls production env with the Vercel token, makes one small call to `gemini-3.8-flash` and one image + JSON call to `gemini-3.5-flash-lite`, prints only model/status/finish reason, and deletes the pulled env. It never prints keys or prompts. The script is `scripts/ci/probe-ai.mjs`.
 
+### Deployment source and upload quotas
+
+CD creates the production deployment from the exact checked GitHub commit using `gitSource` in the Vercel API (`scripts/deploy/vercel-api-prod.mjs`). It does not POST each tracked file to `/v2/files`: repeated releases exhausted that endpoint’s daily upload quota and returned HTTP 429 even after quality and migrations passed.
+
+The source `ref`, `sha`, and commit metadata all point to the immutable checked SHA. Automatic Git builds for the `main` branch still stop at `vercel-ignore-git-production-build.sh`; only the CD job issues the explicit production API request. The existing project token, latest-main guard, deployment polling, migration order, and live health check remain in use. No new credentials or environment variables are needed.
+
+A mocked deployment regression test covers a depleted upload quota, exact commit selection, stale checkout prevention, and API errors. Vercel API reference: https://vercel.com/docs/rest-api/deployments/create-a-new-deployment.
+
 ## Migrations
 
 Hand-maintained SQL lives in `db/migrations/`. The runner:
