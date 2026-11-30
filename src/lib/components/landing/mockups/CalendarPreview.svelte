@@ -51,7 +51,7 @@
 	const toneClass: Record<EventTone, string> = {
 		sent: 'border border-info/25 bg-info/15 text-info',
 		due: 'border border-chart-3/25 bg-chart-3/15 text-chart-3',
-		interest: 'border border-primary/25 bg-primary/12 text-primary'
+		interest: 'border border-primary/25 bg-primary/12 text-primary-strong'
 	};
 </script>
 
@@ -59,7 +59,7 @@
 	<div class="space-y-3 p-4 sm:p-5">
 		<div class="flex items-center justify-between gap-2">
 			<div>
-				<p class="text-[10px] font-semibold tracking-wider text-primary uppercase">Schedule</p>
+				<p class="text-[10px] font-semibold tracking-wider text-primary-strong uppercase">Schedule</p>
 				<h3 class="text-sm font-bold text-foreground">Loan Calendar</h3>
 				<p class="mt-0.5 text-[10px] text-muted-foreground">
 					Sent, due, and interest dates in one view

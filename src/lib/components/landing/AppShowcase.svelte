@@ -52,12 +52,11 @@
 	<div class="mx-auto max-w-7xl px-5 sm:px-8">
 		<ScrollReveal class="mx-auto max-w-2xl text-center">
 			<p class="section-eyebrow">Product Tour</p>
-			<h2 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl lg:text-5xl">
+			<h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
 				See {APP_NAME} in action
 			</h2>
 			<p class="mt-5 text-lg text-muted-foreground">
-				Browse real app screens with amounts shown, and see how your team will manage loans,
-				investors, and cashflow every day.
+				Real screens for loans, investors, and cashflow.
 			</p>
 		</ScrollReveal>
 

@@ -35,18 +35,18 @@
 	<div class="space-y-2.5">
 		{#each groups as [group, tools]}
 			<div>
-				<p class="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground/80 uppercase">{group}</p>
-				<div class="grid grid-cols-2 gap-1.5">
+				<p class="section-label mb-1.5">{group}</p>
+				<div class="grid grid-cols-2 gap-2">
 					{#each tools as tool (tool.id)}
 						<button
 							type="button"
 							data-quick-tool={tool.id}
-							class="native-press rounded-lg border border-border/60 bg-background px-2.5 py-2 text-left text-[11.5px] font-medium leading-snug hover:border-primary/50 hover:bg-primary/5"
+							class="native-press min-h-11 rounded-xl border border-border bg-card px-3 py-2 text-left text-[13px] font-medium leading-snug hover:border-primary/50 hover:bg-primary-soft"
 							onclick={() => onPick(tool)}
 						>
 							{tool.label}
 							{#if tool.requires}
-								<span class="mt-0.5 block text-[9.5px] font-normal text-muted-foreground">needs a {tool.requires}</span>
+								<span class="mt-0.5 block text-[11px] font-normal text-muted-foreground">needs a {tool.requires}</span>
 							{/if}
 						</button>
 					{/each}

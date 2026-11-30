@@ -252,7 +252,7 @@
 				(periodStatus === 'Pending' || periodStatus === 'Overdue' || periodStatus === 'Incomplete')}
 			{@const canEditPayment =
 				!!onPaymentsChange && !!period && periodStatus === 'Completed'}
-			<div class="space-y-2 rounded-lg border bg-background p-3 text-sm">
+			<div class="space-y-2 rounded-2xl bg-muted p-3.5 text-sm">
 				<div class="flex items-start justify-between gap-3">
 					<div class="flex min-w-0 items-center gap-2">
 						<span class="w-7 shrink-0 text-muted-foreground">#{entry.period}</span>
@@ -305,7 +305,7 @@
 							<p class="font-medium tabular-nums">
 								{linkedRows.length > 0
 									? linkedRows.map((row) => formatDateShort(String(row.receivedDate))).join(', ')
-									: '—'}
+									: '-'}
 							</p>
 						</div>
 					</div>

@@ -45,16 +45,24 @@
   }
 
   html.dashboard-shell .dashboard-section-title {
-    @apply text-base font-medium tracking-tight;
+    @apply text-lg font-bold tracking-tight;
   }
 
   html.dashboard-shell .dashboard-metric-cell {
-    @apply min-w-0 rounded-2xl bg-muted/70 p-3.5;
+    @apply min-w-0 rounded-2xl bg-muted p-3.5;
+  }
+
+  html.dashboard-shell .dashboard-metric-cell.hero-metric {
+    @apply bg-transparent p-0;
+  }
+
+  html.dashboard-shell .dashboard-metric-cell.hero-metric.hero-glass {
+    @apply bg-white/15 px-3.5 py-3;
   }
 
   html.dashboard-shell .dashboard-filter-panel {
-    @apply space-y-3 rounded-3xl border border-border/50 bg-card p-4;
-    box-shadow: var(--shadow-elevated);
+    @apply space-y-3 rounded-[var(--radius)] border border-black/[0.035] bg-card p-4 dark:border-white/[0.06];
+    box-shadow: var(--shadow-card);
   }
 
   html.dashboard-shell .dashboard-empty {
@@ -62,11 +70,11 @@
   }
 
   html.dashboard-shell .dashboard-activity-list {
-    @apply max-h-72 space-y-2.5 overflow-y-auto pr-1;
+    @apply -mx-2 max-h-80 divide-y divide-border overflow-y-auto pr-1;
   }
 
   html.dashboard-shell .dashboard-activity-item {
-    @apply flex flex-col gap-1.5 rounded-2xl border border-border/40 bg-muted/30 px-3.5 py-3.5 transition-colors hover:border-primary/25 hover:bg-background;
+    @apply flex flex-col gap-1 rounded-xl px-2 py-3 transition-colors hover:bg-primary-soft;
   }
 
   html.dashboard-shell [data-slot="dialog-content"].dashboard-dialog-calendar {
@@ -91,7 +99,7 @@ html.dashboard-shell [data-slot="alert-dialog-overlay"],
 html.dashboard-shell [data-slot="sheet-overlay"] {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  background: oklch(0 0 0 / 0.38);
+  background: rgb(16 17 20 / 0.42);
 }
 
 html.dashboard-shell [data-slot="dialog-content"],
@@ -117,10 +125,8 @@ html.dashboard-shell.overlay-open .mobile-floating-dock {
 @media (width >= 1024px) {
   html.dashboard-shell [data-slot="card"] {
     --card-spacing: 1.5rem;
-    border-radius: var(--radius-3xl);
-    border-width: 1px;
-    border-color: color-mix(in oklch, var(--border) 50%, transparent);
-    box-shadow: var(--shadow-elevated);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
     --tw-ring-shadow: 0 0 #0000;
   }
 
@@ -130,7 +136,7 @@ html.dashboard-shell.overlay-open .mobile-floating-dock {
 
   html.dashboard-shell [data-slot="dialog-content"] {
     gap: 1rem;
-    border-radius: 1.5rem;
+    border-radius: 1.75rem;
     padding: 1.5rem;
     box-shadow: var(--shadow-elevated-lg);
   }
@@ -149,55 +155,36 @@ html.dashboard-shell.overlay-open .mobile-floating-dock {
   }
 
   html.dashboard-shell [data-slot="table-head"] {
-    height: 2.5rem;
-    padding-inline: 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 500;
+    height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   html.dashboard-shell [data-slot="table-cell"] {
-    padding: 0.625rem 0.75rem;
+    padding: 0.75rem 0.875rem;
     font-size: 0.875rem;
   }
 
-  html.dashboard-shell [data-slot="tabs-list"]:not([data-variant="line"]) {
-    background: color-mix(in oklch, var(--muted) 55%, transparent);
-    box-shadow: var(--shadow-elevated);
-  }
-
   html.dashboard-shell [data-slot="tabs-list"] {
-    height: 2.5rem;
+    height: 2.75rem;
     border-radius: 1rem;
     padding: 0.25rem;
   }
 
   html.dashboard-shell [data-slot="tabs-trigger"] {
-    height: 2rem;
+    height: 2.25rem;
     border-radius: 0.75rem;
-    padding-inline: 0.75rem;
+    padding-inline: 0.875rem;
     font-size: 0.875rem;
-  }
-
-  html.dashboard-shell
-    [data-slot="tabs-list"]:not([data-variant="line"])
-    [data-slot="tabs-trigger"][data-state="inactive"] {
-    color: var(--muted-foreground);
-  }
-
-  html.dashboard-shell
-    [data-slot="tabs-list"]:not([data-variant="line"])
-    [data-slot="tabs-trigger"][data-state="active"] {
-    border-color: color-mix(in oklch, var(--border) 55%, transparent);
-    background: var(--card);
-    color: var(--foreground);
-    font-weight: 600;
-    box-shadow: none;
   }
 }
 
 @media (max-width: 1023px) {
   html.dashboard-shell .dashboard-page {
-    @apply space-y-3 overflow-x-clip p-3;
+    @apply space-y-4 overflow-x-clip px-4 pt-2 pb-4;
   }
 
   html.dashboard-shell .dashboard-stack,

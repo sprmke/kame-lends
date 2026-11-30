@@ -18,7 +18,7 @@
 <BrowserFrame title="investors">
 	<div class="space-y-3 p-4 sm:p-5">
 		<div>
-			<p class="text-[10px] font-semibold tracking-wider text-primary uppercase">Capital</p>
+			<p class="text-[10px] font-semibold tracking-wider text-primary-strong uppercase">Capital</p>
 			<h3 class="text-sm font-bold">Investors</h3>
 		</div>
 		<div class="space-y-2">
@@ -28,7 +28,7 @@
 				>
 					<div class="flex items-center gap-2.5">
 						<div
-							class="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary"
+							class="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary-strong"
 						>
 							{initials(inv.name)}
 						</div>

@@ -107,7 +107,7 @@
 			{isProcessing}
 			emptyLabel="Upload e-signature"
 			previewClass="max-h-24 w-full object-contain object-left"
-			frameClass="bg-white px-3 py-2"
+			frameClass="bg-[#f7f7f8] px-3 py-2 dark:bg-[#d4d6db]"
 			onPick={() => inputRef?.click()}
 			onRemove={handleRemove}
 			onDraw={() => (mode = 'draw')}
@@ -174,7 +174,7 @@
 					{isProcessing}
 					emptyLabel="Upload e-signature"
 					previewClass="max-h-24 w-full object-contain object-left"
-					frameClass="bg-white px-3 py-2"
+					frameClass="bg-[#f7f7f8] px-3 py-2 dark:bg-[#d4d6db]"
 					onPick={() => inputRef?.click()}
 					onRemove={handleRemove}
 				/>

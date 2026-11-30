@@ -101,7 +101,7 @@
 						aria-selected={index === active}
 						class={[
 							'flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[12px]',
-							index === active ? 'bg-primary/10 text-primary' : 'hover:bg-muted'
+							index === active ? 'bg-primary/10 text-primary-strong' : 'hover:bg-muted'
 						]}
 						onmouseenter={() => (active = index)}
 						onclick={() => onPick(pin)}

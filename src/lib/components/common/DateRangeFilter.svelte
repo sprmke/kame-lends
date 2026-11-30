@@ -162,7 +162,7 @@
 							{#if isActive && !isCurrent && datePreset !== 'custom' && datePreset !== 'all-time'}
 								<button
 									type="button"
-									class="text-xs font-semibold text-primary"
+									class="text-xs font-semibold text-primary-strong"
 									onclick={() => {
 										goToToday();
 										presetOpen = false;
@@ -193,7 +193,7 @@
 									</p>
 								</div>
 								{#if selected}
-									<Check class="h-3.5 w-3.5 shrink-0 text-primary" />
+									<Check class="h-3.5 w-3.5 shrink-0 text-primary-strong" />
 								{/if}
 							</button>
 						{/each}
@@ -290,7 +290,7 @@
 							<p class="text-xs text-muted-foreground">{opt.description}</p>
 						</div>
 						{#if selected}
-							<Check class="h-4 w-4 shrink-0 text-primary" />
+							<Check class="h-4 w-4 shrink-0 text-primary-strong" />
 						{/if}
 					</button>
 				{/each}

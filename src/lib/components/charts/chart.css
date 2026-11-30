@@ -31,7 +31,7 @@
 .chart-canvas .apexcharts-datalabel,
 .chart-canvas .apexcharts-pie-label,
 .chart-canvas .apexcharts-datalabels-group text {
-  font-family: Figtree, ui-sans-serif, system-ui, sans-serif !important;
+  font-family: Roboto, ui-sans-serif, system-ui, sans-serif !important;
 }
 
 .chart-tooltip {

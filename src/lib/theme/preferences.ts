@@ -2,9 +2,7 @@
 
 export const THEME_STORAGE_KEY = "kl-theme";
 
-/** Cream page canvas (`--background` light). */
-export const THEME_COLOR_LIGHT = "#faf8f5";
-/** Neutral dark canvas (`--background` dark). */
-export const THEME_COLOR_DARK = "#09090b";
-/** Bottom of mobile hero gradient: color-mix(#fb9f44 88%, black). */
-export const THEME_COLOR_DASHBOARD = "#dd8c3c";
+/** Page canvas (`--background` light). */
+export const THEME_COLOR_LIGHT = "#f6f7f9";
+/** Page canvas (`--background` dark). */
+export const THEME_COLOR_DARK = "#0f1012";

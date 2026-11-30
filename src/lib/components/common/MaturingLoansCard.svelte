@@ -24,8 +24,8 @@
 	title="Maturing Soon"
 	count={loans.length}
 	icon={CalendarClock}
-	accentClassName="bg-chart-5/15"
-	iconClassName="text-chart-5"
+	accentClassName="bg-warning-soft"
+	iconClassName="text-warning"
 	onViewAllClick={() => (window.location.href = '/loans?view=table')}
 >
 	{#if displayLoans.length === 0}

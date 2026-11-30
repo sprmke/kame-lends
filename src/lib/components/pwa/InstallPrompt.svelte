@@ -53,13 +53,13 @@
 
 {#if visible}
 	<div
-		class="fixed inset-x-4 z-[45] rounded-2xl border border-primary/20 bg-card p-4 shadow-lg bottom-[calc(5.5rem+var(--safe-area-bottom))] lg:inset-x-auto lg:right-4 lg:bottom-4 lg:max-w-sm"
+		class="fixed inset-x-4 z-[45] rounded-[1.5rem] border border-black/[0.04] bg-card p-4 shadow-[var(--shadow-elevated-lg)] dark:border-white/[0.08] bottom-[calc(5.5rem+var(--safe-area-bottom))] lg:inset-x-auto lg:right-4 lg:bottom-4 lg:max-w-sm"
 		role="dialog"
 		aria-label="Install app"
 	>
 		<div class="flex items-start gap-3">
 			<span
-				class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+				class="flex size-10 shrink-0 items-center justify-center btn-gradient rounded-xl text-primary-foreground"
 				aria-hidden="true"
 			>
 				<Download class="h-5 w-5" />

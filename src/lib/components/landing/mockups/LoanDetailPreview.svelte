@@ -20,7 +20,7 @@
 			<div class="min-w-0">
 				<div class="flex flex-wrap items-center gap-2">
 					<h3 class="text-sm font-bold text-foreground">Mexico, Pampanga</h3>
-					<span class="rounded-md bg-primary/12 px-2 py-0.5 text-[9px] font-semibold text-primary">
+					<span class="rounded-md bg-primary/12 px-2 py-0.5 text-[9px] font-semibold text-primary-strong">
 						Lot Title
 					</span>
 					<span class="rounded-md bg-chart-2/15 px-2 py-0.5 text-[9px] font-semibold text-chart-2">
@@ -34,7 +34,7 @@
 		<div class="grid grid-cols-3 gap-2">
 			{#each summary as item (item.label)}
 				<div class="rounded-xl border border-border/40 bg-card p-2.5">
-					<item.icon class="mb-1.5 h-3.5 w-3.5 text-primary" />
+					<item.icon class="mb-1.5 h-3.5 w-3.5 text-primary-strong" />
 					<p class="text-[9px] text-muted-foreground">{item.label}</p>
 					<p class="text-[11px] font-bold tabular-nums">{item.value}</p>
 				</div>

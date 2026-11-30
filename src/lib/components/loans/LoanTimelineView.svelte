@@ -72,8 +72,8 @@
 	function netClass(net: number): string {
 		if (isSensitiveDataHidden() || net === 0) return 'text-foreground';
 		return net > 0
-			? 'text-emerald-700 dark:text-emerald-400'
-			: 'text-rose-700 dark:text-rose-400';
+			? 'text-success'
+			: 'text-destructive';
 	}
 
 	function flowAria(inTotal: number, outTotal: number): string {
@@ -95,11 +95,11 @@
 
 	function amountClass(entry: TimelineEntry): string {
 		if (entry.direction === 'in') {
-			return 'text-emerald-700 dark:text-emerald-400';
+			return 'text-success';
 		}
 		return entry.kind === 'scheduled'
-			? 'text-amber-800 dark:text-amber-400'
-			: 'text-rose-700 dark:text-rose-400';
+			? 'text-warning'
+			: 'text-destructive';
 	}
 
 	function markToday(node: HTMLElement, active: boolean) {
@@ -165,12 +165,12 @@
 			aria-label={flowAria(inTotal, outTotal)}
 		>
 			{#if inTotal > 0}
-				<span class="font-medium text-emerald-700 dark:text-emerald-400">
+				<span class="font-medium text-success">
 					In {money(inTotal, '+')}
 				</span>
 			{/if}
 			{#if outTotal > 0}
-				<span class="font-medium text-rose-700 dark:text-rose-400">
+				<span class="font-medium text-destructive">
 					Out {money(outTotal, '-')}
 				</span>
 			{/if}
@@ -254,7 +254,7 @@
 							<div
 								class={cn(
 									'relative z-10 flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-full border border-transparent bg-background',
-									day.isToday && 'border-primary/20 bg-primary text-primary-foreground'
+									day.isToday && 'bg-inverse text-inverse-foreground'
 								)}
 								aria-current={day.isToday ? 'date' : undefined}
 							>
@@ -262,7 +262,7 @@
 								<span
 									class={cn(
 										'mt-0.5 text-[10px] leading-none font-medium uppercase',
-										day.isToday ? 'text-primary-foreground/85' : 'text-muted-foreground'
+										day.isToday ? 'text-inverse-foreground/80' : 'text-muted-foreground'
 									)}
 								>
 									{parts.weekday}
@@ -304,12 +304,12 @@
 	{@const Arrow = todayDirection === 'up' ? ArrowUp : ArrowDown}
 	<button
 		type="button"
-		class="fixed left-1/2 z-30 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full border border-border/60 bg-card py-1.5 pr-4 pl-1.5 text-sm font-medium text-foreground shadow-[var(--shadow-native-float)] transition-transform active:scale-95 bottom-[calc(var(--mobile-dock-clearance)+var(--safe-area-bottom)+0.75rem)] lg:bottom-6"
+		class="fixed left-1/2 z-30 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-inverse py-1.5 pr-4 pl-1.5 text-sm font-semibold text-inverse-foreground shadow-[var(--shadow-native-float)] transition-transform active:scale-95 bottom-[calc(var(--mobile-dock-clearance)+var(--safe-area-bottom)+0.75rem)] lg:bottom-6"
 		aria-label="Jump to today"
 		onclick={jumpToToday}
 		transition:fly={{ y: 12, duration: reduceMotion ? 0 : 180 }}
 	>
-		<span class="grid size-8 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden="true">
+		<span class="btn-gradient grid size-8 place-items-center rounded-full text-primary-foreground" aria-hidden="true">
 			<Arrow class="size-4" />
 		</span>
 		Today

@@ -14,12 +14,12 @@
 				<div class="landing-cta-orbs pointer-events-none absolute inset-0"></div>
 				<div class="relative mx-auto max-w-2xl text-center">
 					<h2
-						class="text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl"
+						class="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl"
 					>
-						Ready to take control of your lending operation?
+						Start tracking your loans today
 					</h2>
 					<p class="mx-auto mt-6 max-w-lg text-lg text-white/85">
-						Join operators who run smarter with loans, investors, and
+						Loans, investors, and
 						{SHOW_TRANSACTIONS_UI ? 'transactions' : 'bank loans'} in one place.
 					</p>
 					<div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
@@ -29,7 +29,7 @@
 							variant="secondary"
 							class="group h-12 rounded-2xl px-8 text-base shadow-lg"
 						>
-							Sign In to Get Started
+							Get started
 							<ArrowRight class="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" />
 						</Button>
 					</div>

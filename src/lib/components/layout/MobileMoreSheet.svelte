@@ -7,7 +7,7 @@
 	import { cn } from '$lib/utils';
 	import SignOutForm from '$lib/components/common/SignOutForm.svelte';
 	import InstallAppNavButton from '$lib/components/pwa/InstallAppNavButton.svelte';
-	import { LogOut } from 'lucide-svelte';
+	import { ChevronRight, LogOut } from 'lucide-svelte';
 
 	interface UserInfo {
 		name?: string | null;
@@ -43,113 +43,85 @@
 	<Sheet.Content
 		side="bottom"
 		showCloseButton={false}
-		class="gap-0 overflow-hidden p-0 pb-0!"
+		class="gap-0 overflow-hidden bg-background p-0 pb-0!"
 	>
 		<Sheet.Header class="sr-only">
-		<Sheet.Title>Account</Sheet.Title>
+			<Sheet.Title>Account</Sheet.Title>
 		</Sheet.Header>
 
-		<div class="flex min-h-0 flex-col">
+		<div
+			class="min-h-0 space-y-4 overflow-y-auto overscroll-contain px-4 pt-1 pb-[max(1rem,var(--safe-area-bottom))] [-webkit-overflow-scrolling:touch]"
+		>
+			<div class="surface-card flex items-center gap-3 px-4 py-3.5">
+				<Avatar.Root class="size-12 shrink-0">
+					<Avatar.Image src={user.image ?? undefined} alt={user.name ?? 'User'} />
+					<Avatar.Fallback class="bg-primary-tint text-sm font-bold text-primary-strong">
+						{userInitials}
+					</Avatar.Fallback>
+				</Avatar.Root>
+				<div class="min-w-0 flex-1">
+					<p class="truncate text-[15px] leading-tight font-bold">{user.name ?? 'User'}</p>
+					{#if user.email}
+						<p class="mt-1 truncate text-xs leading-tight text-muted-foreground">
+							{user.email}
+						</p>
+					{/if}
+				</div>
+				<PriceVisibilityToggle
+					class="size-11 shrink-0 rounded-2xl border-0 bg-muted shadow-none [&_svg]:size-4"
+				/>
+			</div>
+
 			{#if moreNavItems.length > 0}
-				<nav
-					class="min-h-0 overflow-y-auto overscroll-contain pb-2 [-webkit-overflow-scrolling:touch]"
-					aria-label="Account"
-				>
-					{#each moreNavGroups as group, groupIndex (group.id)}
-						{#if groupIndex > 0}
-							<div class="my-2 border-t border-border/50" role="separator"></div>
-						{/if}
-						{#if group.label}
-							<p
-								class="mb-1 px-4 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-							>
-								{group.label}
-							</p>
-						{/if}
-						<div class="space-y-0.5">
-							{#each group.items as item (item.id)}
-								{@const active = isNavActive(pathname, item.href)}
-								<a
-									href={item.href}
-									data-sveltekit-preload-data="off"
-									data-sveltekit-noscroll
-									aria-current={active ? 'page' : undefined}
-									class={cn(
-										'native-press flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-[13px] font-medium leading-snug transition-colors',
-										active
-											? 'bg-primary/10 text-primary'
-											: 'text-foreground hover:bg-muted/60 active:bg-muted'
-									)}
-									onclick={() => {
-										onNavNavigate?.(item.href);
-										onOpenChange(false);
-									}}
-								>
-									<item.icon class="size-4 shrink-0 opacity-90" strokeWidth={1.75} />
-									<span class="min-w-0 truncate">{item.title}</span>
-								</a>
-							{/each}
+				<nav class="space-y-4" aria-label="Account">
+					{#each moreNavGroups as group (group.id)}
+						<div class="space-y-2">
+							{#if group.label}
+								<p class="section-label px-1">{group.label}</p>
+							{/if}
+							<div class="list-group">
+								{#each group.items as item (item.id)}
+									{@const active = isNavActive(pathname, item.href)}
+									<a
+										href={item.href}
+										data-sveltekit-preload-data="off"
+										data-sveltekit-noscroll
+										aria-current={active ? 'page' : undefined}
+										class={cn(
+											'native-press list-row min-h-14 text-sm font-semibold',
+											active ? 'text-primary-strong' : 'text-foreground active:bg-muted'
+										)}
+										onclick={() => {
+											onNavNavigate?.(item.href);
+											onOpenChange(false);
+										}}
+									>
+										<span class={cn('icon-tile-sm', active && 'btn-gradient text-primary-foreground')}>
+											<item.icon strokeWidth={1.9} />
+										</span>
+										<span class="min-w-0 flex-1 truncate">{item.title}</span>
+										<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+									</a>
+								{/each}
+							</div>
 						</div>
 					{/each}
 				</nav>
 			{/if}
 
-			<div
-				class={cn(
-					'shrink-0 bg-popover px-3 pb-[max(1rem,var(--safe-area-bottom))]',
-					moreNavItems.length === 0 && 'pt-2'
-				)}
-			>
-				<div
-					class={cn(
-						'flex flex-col gap-3.5 pt-4',
-						moreNavItems.length > 0 && 'border-t border-border/60'
-					)}
+			<InstallAppNavButton variant="sheet" onAction={() => onOpenChange(false)} />
+
+			<ThemeToggle variant="segmented" class="w-full shadow-none" />
+
+			<SignOutForm>
+				<button
+					type="submit"
+					class="native-press surface-card flex min-h-12 w-full items-center justify-center gap-2 text-sm font-semibold text-destructive"
 				>
-					<div class="flex min-h-11 items-center gap-1">
-						<div class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5">
-							<Avatar.Root class="size-8 shrink-0 ring-2 ring-background">
-								<Avatar.Image src={user.image ?? undefined} alt={user.name ?? 'User'} />
-								<Avatar.Fallback
-									class="bg-primary text-[11px] font-semibold text-primary-ink"
-								>
-									{userInitials}
-								</Avatar.Fallback>
-							</Avatar.Root>
-							<div class="min-w-0 flex-1">
-								<p class="truncate text-[13px] font-semibold leading-tight">
-									{user.name ?? 'User'}
-								</p>
-								{#if user.email}
-									<p class="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
-										{user.email}
-									</p>
-								{/if}
-							</div>
-						</div>
-						<PriceVisibilityToggle
-							class="size-10 shrink-0 rounded-lg border-border/60 bg-muted shadow-none [&_svg]:size-4"
-						/>
-					</div>
-
-					<InstallAppNavButton
-						variant="sheet"
-						onAction={() => onOpenChange(false)}
-					/>
-
-					<ThemeToggle variant="segmented" class="w-full shadow-none" />
-
-					<SignOutForm>
-						<button
-							type="submit"
-							class="native-press flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
-						>
-							<LogOut class="size-3.5 shrink-0" strokeWidth={1.75} />
-							Sign out
-						</button>
-					</SignOutForm>
-				</div>
-			</div>
+					<LogOut class="size-4 shrink-0" strokeWidth={1.9} />
+					Sign out
+				</button>
+			</SignOutForm>
 		</div>
 	</Sheet.Content>
 </Sheet.Root>

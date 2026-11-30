@@ -8,7 +8,7 @@
 	import PageBackHeader from '$lib/components/common/PageBackHeader.svelte';
 	import { createLoanActionItems } from '$lib/components/common/action-buttons';
 	import ResponsiveOverflowMenu from '$lib/components/common/ResponsiveOverflowMenu.svelte';
-	import { ArrowLeft, AlertCircle, CheckCircle, MoreHorizontal } from 'lucide-svelte';
+	import { AlertCircle, CheckCircle, MoreHorizontal } from 'lucide-svelte';
 
 	interface Props {
 		title: string;
@@ -163,36 +163,25 @@
 	</PageBackHeader>
 </div>
 
-<div class="hidden flex-col gap-4 lg:flex">
-	<Button variant="ghost" size="sm" onclick={onBack} class="touch-target -ml-2 w-fit">
-		<ArrowLeft class="mr-2 h-4 w-4" />
-		{backLabel}
-	</Button>
+<div class="hidden items-start justify-between gap-4 lg:flex">
+	<PageBackHeader {title} {description} {backLabel} {onBack} class="min-w-0 flex-1">
+		{#snippet titleAddon()}
+			{#if showPriceToggle}
+				<PriceVisibilityToggle />
+			{/if}
+		{/snippet}
+	</PageBackHeader>
 
-	<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-		<div class="min-w-0 space-y-1">
-			<div class="flex flex-wrap items-center gap-2.5">
-				<h1 class="text-xl font-semibold tracking-tight">{formatText(title)}</h1>
-				{#if showPriceToggle}
-					<PriceVisibilityToggle />
-				{/if}
-			</div>
-			{#if description}
-				<p class="text-sm text-muted-foreground">{formatText(description)}</p>
+	{#if (actionItems.length > 0 && !isMobileShell.matches) || signContractHref}
+		<div class="flex shrink-0 items-center justify-end gap-2 pt-1">
+			{#if signContractHref}
+				<Button href={signContractHref} variant="outline" size="sm">Sign contract</Button>
+			{/if}
+			{#if actionItems.length > 0 && !isMobileShell.matches}
+				{@render heroActions()}
 			{/if}
 		</div>
-
-		{#if (actionItems.length > 0 && !isMobileShell.matches) || signContractHref}
-			<div class="flex w-full items-center justify-end gap-1.5 lg:w-auto">
-				{#if signContractHref}
-					<Button href={signContractHref} variant="outline" size="sm">Sign contract</Button>
-				{/if}
-				{#if actionItems.length > 0 && !isMobileShell.matches}
-					{@render heroActions()}
-				{/if}
-			</div>
-		{/if}
-	</div>
+	{/if}
 </div>
 
 <Dialog.Root bind:open={showDeleteConfirm}>

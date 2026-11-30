@@ -324,17 +324,17 @@ async function loadDashboardCharts(
     {
       name: "Lot Title",
       value: loans.filter((l) => l.type === "Lot Title").length,
-      color: "#fb9f44",
+      color: "#ff7a1b",
     },
     {
       name: "OR/CR",
       value: loans.filter((l) => l.type === "OR/CR").length,
-      color: "#7c6dcb",
+      color: "#3885f1",
     },
     {
       name: "Agent",
       value: loans.filter((l) => l.type === "Agent").length,
-      color: "#dc6b6b",
+      color: "#e5484d",
     },
   ].filter((item) => item.value > 0);
 
@@ -342,15 +342,15 @@ async function loadDashboardCharts(
     {
       name: "Fully Funded",
       value: loans.filter((l) => l.status === "Fully Funded").length,
-      color: "#34b39a",
+      color: "#22a35a",
     },
     {
       name: "Partially Funded",
       value: loans.filter((l) => l.status === "Partially Funded").length,
-      color: "#d4a535",
+      color: "#f2b84b",
     },
-    { name: "Completed", value: completedLoansCount, color: "#fb9f44" },
-    { name: "Overdue", value: overdueLoansCount, color: "#dc6b6b" },
+    { name: "Completed", value: completedLoansCount, color: "#ff7a1b" },
+    { name: "Overdue", value: overdueLoansCount, color: "#e5484d" },
   ].filter((item) => item.value > 0);
 
   const investorCapitalData = investorsList

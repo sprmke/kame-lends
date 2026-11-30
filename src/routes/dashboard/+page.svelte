@@ -2,7 +2,8 @@
 	import DashboardPage from '$lib/components/common/DashboardPage.svelte';
 	import DashboardQuickActionsMenu from '$lib/components/dashboard/DashboardQuickActionsMenu.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
-	import SummaryCard from '$lib/components/common/SummaryCard.svelte';
+	import DashboardHero from '$lib/components/dashboard/DashboardHero.svelte';
+	import DashboardQuickActions from '$lib/components/dashboard/DashboardQuickActions.svelte';
 	import DashboardActivityCards from '$lib/components/common/DashboardActivityCards.svelte';
 	import DashboardGroupsCard from '$lib/components/dashboard/DashboardGroupsCard.svelte';
 	import DashboardSummarySkeleton from '$lib/components/common/DashboardSummarySkeleton.svelte';
@@ -12,7 +13,6 @@
 	import CurrencyBarChart from '$lib/components/charts/CurrencyBarChart.svelte';
 	import LoanTypePieChart from '$lib/components/charts/LoanTypePieChart.svelte';
 	import { PAGE_DESCRIPTIONS } from '$lib/page-descriptions';
-	import { dashboardMetricDetails } from '$lib/summary-metric-details';
 	import { SHOW_GROUPS_UI, SHOW_TRANSACTIONS_UI } from '$lib/feature-flags';
 	import type { GroupsIndexItem } from '$lib/groups/loan-group-filter';
 	import { page } from '$app/state';
@@ -25,6 +25,7 @@
 	);
 	const showGroupsCard = $derived(SHOW_GROUPS_UI && groupsIndex.length > 0);
 	const dashboardGroups = $derived(groupsIndex.slice(0, 3));
+
 </script>
 
 <svelte:head><title>Dashboard</title></svelte:head>
@@ -43,31 +44,14 @@
 			<DashboardQuickActionsMenu />
 		</PageHeader>
 
-		<SummaryCard
-			metrics={[
-				{
-					label: 'Total Principal',
-					detail: dashboardMetricDetails.totalPrincipal,
-					amount: summary.totalPrincipal
-				},
-				{
-					label: 'Active',
-					detail: dashboardMetricDetails.active,
-					amount: summary.activePrincipal
-				},
-				{
-					label: 'Interest Estimate',
-					detail: dashboardMetricDetails.interestEstimate,
-					amount: summary.interestEstimate
-				},
-				{
-					label: 'Interest Collected',
-					detail: dashboardMetricDetails.interestEarned,
-					amount: summary.interestEarned,
-					valueClassName: 'text-chart-2'
-				}
-			]}
+		<DashboardHero
+			totalPrincipal={summary.totalPrincipal}
+			activePrincipal={summary.activePrincipal}
+			interestEstimate={summary.interestEstimate}
+			interestEarned={summary.interestEarned}
 		/>
+
+		<DashboardQuickActions />
 
 		<section class="dashboard-section">
 			<div class="dashboard-section-header">

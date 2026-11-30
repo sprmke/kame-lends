@@ -38,10 +38,10 @@
 			aria-expanded={open}
 		>
 			{#if streaming}
-				<Loader2 class="size-3 animate-spin text-primary" />
+				<Loader2 class="size-3 animate-spin text-primary-strong" />
 				<span>{phaseLabel}…</span>
 			{:else}
-				<Check class="size-3 text-emerald-600" />
+				<Check class="size-3 text-success" />
 				<span>Worked for {(totalMs / 1000).toFixed(1)} s · {steps.length} step{steps.length === 1 ? '' : 's'}</span>
 				<ChevronDown class={open ? 'size-3 rotate-180 transition-transform' : 'size-3 transition-transform'} />
 			{/if}
@@ -51,7 +51,7 @@
 				{#each steps as step (step.id)}
 					<li class="flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
 						{#if step.ok}
-							<Check class="size-2.5 shrink-0 text-emerald-600" />
+							<Check class="size-2.5 shrink-0 text-success" />
 						{:else}
 							<X class="size-2.5 shrink-0 text-destructive" />
 						{/if}

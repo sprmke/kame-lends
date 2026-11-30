@@ -62,7 +62,7 @@
 	title="Past Due"
 	count={loans.length}
 	icon={TriangleAlert}
-	accentClassName="bg-destructive/12"
+	accentClassName="bg-destructive-soft"
 	iconClassName="text-destructive"
 	onViewAllClick={() => {
 		window.location.href = overdueLoansListHref('/loans', loans, { view: 'table' });

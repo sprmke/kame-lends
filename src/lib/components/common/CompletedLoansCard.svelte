@@ -24,8 +24,8 @@
 	title="Completed"
 	count={loans.length}
 	icon={CheckCircle2}
-	accentClassName="bg-chart-4/12"
-	iconClassName="text-chart-4"
+	accentClassName="bg-info-soft"
+	iconClassName="text-info"
 	onViewAllClick={() => (window.location.href = '/loans?view=table&status=Completed')}
 >
 	{#if displayLoans.length === 0}

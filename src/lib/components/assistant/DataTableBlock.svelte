@@ -71,7 +71,7 @@
 					class="native-press inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
 					onclick={() => void copyCsv()}
 				>
-					{#if copied}<Check class="size-3 text-emerald-600" />{:else}<Copy class="size-3" />{/if}
+					{#if copied}<Check class="size-3 text-success" />{:else}<Copy class="size-3" />{/if}
 					{copied ? 'Copied' : 'CSV'}
 				</button>
 			{/if}
@@ -114,11 +114,11 @@
 								]}
 							>
 								{#if index === 0 && row.href && column === columns[0]}
-									<a class="font-medium underline decoration-border/70 underline-offset-2 hover:text-primary" href={row.href}>
-										{maskPrices(String(row.cells[column.key] ?? '—'))}
+									<a class="font-medium underline decoration-border/70 underline-offset-2 hover:text-primary-strong" href={row.href}>
+										{maskPrices(String(row.cells[column.key] ?? '-'))}
 									</a>
 								{:else}
-									{maskPrices(String(row.cells[column.key] ?? '—'))}
+									{maskPrices(String(row.cells[column.key] ?? '-'))}
 								{/if}
 							</td>
 						{/each}
@@ -131,7 +131,7 @@
 		<div class="border-t border-border/40 px-3 py-1.5">
 			<button
 				type="button"
-				class="text-[11px] font-medium text-primary hover:underline"
+				class="text-[11px] font-medium text-primary-strong hover:underline"
 				onclick={() => (expanded = !expanded)}
 			>
 				{expanded ? 'Show fewer' : `Show all ${rows.length}`}

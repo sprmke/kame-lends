@@ -373,7 +373,7 @@
 				</div>
 				<Badge
 					variant="secondary"
-					class="shrink-0 border-0 bg-emerald-500/15 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200"
+					class="shrink-0 border-0 bg-success-soft text-success"
 				>
 					Live
 				</Badge>

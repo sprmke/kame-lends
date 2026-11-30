@@ -7,6 +7,7 @@
 		BRAND_REAR_FLIPPER_PATH,
 		BRAND_SHELL_PATH,
 		BRAND_TAIL_PATH,
+		brandPesoCutout,
 		brandScutes,
 		type BrandMarkDetail
 	} from '$lib/brand-mark';
@@ -14,7 +15,7 @@
 
 	interface Props {
 		class?: string;
-		/** `compact` (default) keeps the shell pattern legible at icon sizes. */
+		/** `compact` (default) keeps the peso cutout legible at icon sizes. */
 		detail?: BrandMarkDetail;
 	}
 
@@ -22,6 +23,7 @@
 
 	const uid = $props.id();
 	const scutes = $derived(brandScutes(detail));
+	const peso = $derived(brandPesoCutout(detail));
 </script>
 
 <svg
@@ -38,16 +40,10 @@
 		</mask>
 		<mask id="{uid}-shell" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
 			<rect width="100" height="100" fill="#fff" />
-			<g
-				fill="none"
-				stroke="#000"
-				stroke-width={scutes.seam}
-				stroke-linejoin="round"
-				stroke-linecap="round"
-			>
-				<polygon points={scutes.hexPoints} />
-				<path d={scutes.seamsPath} />
-			</g>
+			<path d={peso.stem} fill="#000" />
+			<path d={peso.bowl} fill="#000" />
+			<path d={peso.bar1} fill="#000" />
+			<path d={peso.bar2} fill="#000" />
 		</mask>
 	</defs>
 	<g mask="url(#{uid}-limbs)">

@@ -86,13 +86,13 @@
 		if (!latestExtracted) return null;
 		switch (latestExtracted.verdict) {
 			case 'valid':
-				return { icon: CheckCircle2, class: 'text-emerald-600' };
+				return { icon: CheckCircle2, class: 'text-success' };
 			case 'likely_valid':
-				return { icon: CheckCircle2, class: 'text-amber-600' };
+				return { icon: CheckCircle2, class: 'text-warning' };
 			case 'unclear':
-				return { icon: HelpCircle, class: 'text-amber-600' };
+				return { icon: HelpCircle, class: 'text-warning' };
 			case 'invalid':
-				return { icon: AlertTriangle, class: 'text-amber-600' };
+				return { icon: AlertTriangle, class: 'text-warning' };
 			default:
 				return null;
 		}

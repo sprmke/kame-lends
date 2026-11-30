@@ -28,7 +28,7 @@ describe("branded-email-shell", () => {
     );
     expect(html).toContain('href="https://example.com/loans/1/sign"');
     expect(html).toContain("Sign contract");
-    expect(html).toContain("#fb9f44");
+    expect(html).toContain("#ff7a1b");
   });
 
   it("renders shell with Kame Lends branding", () => {

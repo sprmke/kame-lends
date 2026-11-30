@@ -83,7 +83,7 @@
 			<Card.Header class="pb-3">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<Card.Title class="flex items-center gap-2 text-base">
-						<Link2 class="h-4 w-4 text-primary" />
+						<Link2 class="h-4 w-4 text-primary-strong" />
 						Contract signing
 					</Card.Title>
 					<div class="flex flex-wrap items-center gap-2">

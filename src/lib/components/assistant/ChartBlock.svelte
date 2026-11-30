@@ -20,7 +20,7 @@
 		<p class="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</p>
 		<div class="flex items-center gap-2 text-[9.5px] text-muted-foreground">
 			<span class="inline-flex items-center gap-1"><span class="size-2 rounded-sm bg-primary"></span>In</span>
-			<span class="inline-flex items-center gap-1"><span class="size-2 rounded-sm bg-amber-500"></span>Out</span>
+			<span class="inline-flex items-center gap-1"><span class="size-2 rounded-sm bg-warning"></span>Out</span>
 		</div>
 	</div>
 	<div class="space-y-2" role="img" aria-label={`${title}: inflow and outflow by period`}>
@@ -37,7 +37,7 @@
 						<div class="h-full rounded-full bg-primary" style={`width:${(point.inflowC / max) * 100}%`}></div>
 					</div>
 					<div class="h-2 flex-1 overflow-hidden rounded-full bg-muted/60">
-						<div class="h-full rounded-full bg-amber-500" style={`width:${(point.outflowC / max) * 100}%`}></div>
+						<div class="h-full rounded-full bg-warning" style={`width:${(point.outflowC / max) * 100}%`}></div>
 					</div>
 				</div>
 			</div>

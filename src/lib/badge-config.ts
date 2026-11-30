@@ -17,26 +17,25 @@ export const loanStatusConfig: Record<
   "Fully Funded": {
     variant: "default",
     className:
-      "bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 dark:text-emerald-300 dark:border-emerald-800",
-    dotColor: "bg-emerald-500",
+      "border-transparent bg-success-soft text-success hover:bg-success-soft",
+    dotColor: "bg-success",
   },
   "Partially Funded": {
     variant: "secondary",
     className:
-      "bg-amber-100 hover:bg-amber-200 text-amber-700 border-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 dark:text-amber-300 dark:border-amber-800",
-    dotColor: "bg-amber-500",
+      "border-transparent bg-warning-soft text-warning hover:bg-warning-soft",
+    dotColor: "bg-warning",
   },
   Completed: {
     variant: "default",
-    className:
-      "bg-sky-100 hover:bg-sky-200 text-sky-700 border-sky-200 dark:bg-sky-950 dark:hover:bg-sky-900 dark:text-sky-300 dark:border-sky-800",
-    dotColor: "bg-sky-500",
+    className: "border-transparent bg-info-soft text-info hover:bg-info-soft",
+    dotColor: "bg-info",
   },
   Overdue: {
     variant: "destructive",
     className:
-      "bg-rose-100 hover:bg-rose-200 text-rose-700 border-rose-200 dark:bg-rose-950 dark:hover:bg-rose-900 dark:text-rose-300 dark:border-rose-800",
-    dotColor: "bg-rose-500",
+      "border-transparent bg-destructive-soft text-destructive hover:bg-destructive-soft",
+    dotColor: "bg-destructive",
   },
 };
 
@@ -50,17 +49,16 @@ export const loanTypeConfig: Record<
   "Lot Title": {
     variant: "outline",
     className:
-      "border-orange-200 text-orange-700 bg-orange-50 dark:bg-orange-950 dark:text-orange-300 dark:border-orange-700",
+      "border-transparent bg-primary-soft text-primary-strong hover:bg-primary-soft",
   },
   "OR/CR": {
     variant: "outline",
-    className:
-      "border-violet-200 text-violet-700 bg-violet-50 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-700",
+    className: "border-transparent bg-info-soft text-info hover:bg-info-soft",
   },
   Agent: {
     variant: "outline",
     className:
-      "border-pink-200 text-pink-700 bg-pink-50 dark:bg-pink-950 dark:text-pink-300 dark:border-pink-700",
+      "border-transparent bg-muted text-secondary-foreground hover:bg-muted",
   },
 };
 
@@ -73,8 +71,7 @@ export const transactionTypeConfig: Record<
 > = {
   Investment: {
     variant: "outline",
-    className:
-      "border-violet-200 text-violet-700 bg-violet-50 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-700",
+    className: "border-transparent bg-info-soft text-info hover:bg-info-soft",
   },
 };
 
@@ -88,12 +85,12 @@ export const transactionDirectionConfig: Record<
   In: {
     variant: "success",
     className:
-      "bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 dark:text-emerald-300 dark:border-emerald-800",
+      "border-transparent bg-success-soft text-success hover:bg-success-soft",
   },
   Out: {
     variant: "destructive",
     className:
-      "bg-rose-100 hover:bg-rose-200 text-rose-700 border-rose-200 dark:bg-rose-950 dark:hover:bg-rose-900 dark:text-rose-300 dark:border-rose-800",
+      "border-transparent bg-destructive-soft text-destructive hover:bg-destructive-soft",
   },
 };
 
@@ -108,26 +105,26 @@ export const interestPeriodStatusConfig: Record<
   Pending: {
     variant: "secondary",
     className:
-      "bg-amber-100 hover:bg-amber-200 text-amber-700 border-amber-200 dark:bg-amber-950 dark:hover:bg-amber-900 dark:text-amber-300 dark:border-amber-800",
-    dotColor: "bg-amber-500",
+      "border-transparent bg-warning-soft text-warning hover:bg-warning-soft",
+    dotColor: "bg-warning",
   },
   Incomplete: {
     variant: "outline",
     className:
-      "border-orange-200 text-orange-700 bg-orange-50 dark:bg-orange-950 dark:text-orange-200 dark:border-orange-700",
-    dotColor: "bg-orange-500",
+      "border-transparent bg-primary-soft text-primary-strong hover:bg-primary-soft",
+    dotColor: "bg-primary",
   },
   Completed: {
     variant: "default",
     className:
-      "bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 dark:text-emerald-300 dark:border-emerald-800",
-    dotColor: "bg-emerald-500",
+      "border-transparent bg-success-soft text-success hover:bg-success-soft",
+    dotColor: "bg-success",
   },
   Overdue: {
     variant: "destructive",
     className:
-      "bg-rose-100 hover:bg-rose-200 text-rose-700 border-rose-200 dark:bg-rose-950 dark:hover:bg-rose-900 dark:text-rose-300 dark:border-rose-800",
-    dotColor: "bg-rose-500",
+      "border-transparent bg-destructive-soft text-destructive hover:bg-destructive-soft",
+    dotColor: "bg-destructive",
   },
 };
 

@@ -20,14 +20,14 @@
 </script>
 
 <div
-	class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between lg:gap-4"
+	class="flex flex-col gap-3 pt-1 md:flex-row md:items-end md:justify-between lg:gap-4 lg:pt-2"
 >
 	<div class="min-w-0 max-w-2xl space-y-1">
 		{#if eyebrow}
-			<p class="section-eyebrow">{eyebrow}</p>
+			<p class="page-eyebrow">{eyebrow}</p>
 		{/if}
 		<div class="flex flex-wrap items-center gap-2.5">
-			<h1 class="text-xl font-semibold tracking-tight">{title}</h1>
+			<h1 class="page-title">{title}</h1>
 			{#if showPriceToggle}
 				<div class="hidden lg:block">
 					<PriceVisibilityToggle />

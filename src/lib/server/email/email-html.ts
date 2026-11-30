@@ -3,7 +3,7 @@
  * Inline styles stay Gmail-safe; placeholders use {{key}} replacement.
  */
 
-export const EMAIL_BRAND_COLOR = "#fb9f44";
+export const EMAIL_BRAND_COLOR = "#ff7a1b";
 export const EMAIL_ON_PRIMARY = "#ffffff";
 
 type Rgb = { r: number; g: number; b: number };

@@ -210,7 +210,7 @@
 							<label
 								class={cn(
 									'flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border border-transparent px-2 py-2 hover:bg-muted/40',
-									selectedLoanIds.includes(loan.id) && 'border-primary/30 bg-primary/5'
+									selectedLoanIds.includes(loan.id) && 'border-primary bg-primary-soft'
 								)}
 							>
 								<Checkbox

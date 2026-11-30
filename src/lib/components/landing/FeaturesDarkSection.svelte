@@ -25,11 +25,11 @@
 	<div class="landing-dark-mesh pointer-events-none absolute inset-0"></div>
 	<div class="relative mx-auto max-w-7xl px-5 sm:px-8">
 		<ScrollReveal class="mx-auto max-w-3xl text-center">
-			<p class="text-xs font-semibold tracking-[0.14em] text-primary uppercase">
+			<p class="text-xs font-semibold tracking-[0.14em] text-primary-strong uppercase">
 				Guiding Principles
 			</p>
-			<h2 class="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-				Built the way lending teams actually work
+			<h2 class="mt-3 font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+				Built the way lending teams work
 			</h2>
 		</ScrollReveal>
 
@@ -40,7 +40,7 @@
 						class="rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm transition-colors duration-300 hover:border-primary/40 hover:bg-white/8"
 					>
 						<div
-							class="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/20 text-primary"
+							class="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/20 text-primary-strong"
 						>
 							<item.icon class="h-7 w-7" />
 						</div>

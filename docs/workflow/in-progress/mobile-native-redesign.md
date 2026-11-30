@@ -15,7 +15,7 @@ kind: plan
 
 ## Goal
 
-Make the phone experience feel like a native app: orange brand hero, floating glass tab dock, thumb-first actions, bottom sheets instead of centered desktop dialogs, safe-area-aware chrome, and consistent list/detail patterns. Desktop (`lg+`) keeps the sidebar + centered dialogs. Visual language stays Kame Lends (warm cream, orange) — not a copy of Kame Homes teal.
+Make the phone experience feel like a native app: light top bar, floating white pill dock, thumb-first actions, bottom sheets instead of centered desktop dialogs, safe-area-aware chrome, and consistent list/detail patterns. Desktop (`lg+`) keeps the sidebar + centered dialogs. Visual language follows the Parcelio design system (canvas, orange gradient, Roboto/DM Sans). See also `parcelio-design-system-redesign.md`.
 
 ## Locked decisions
 

@@ -75,7 +75,7 @@
 
 		{#if showMixedBorrowerWarning}
 			<div
-				class="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100"
+				class="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning"
 				role="alert"
 			>
 				<AlertTriangle class="mt-0.5 size-4 shrink-0" aria-hidden="true" />

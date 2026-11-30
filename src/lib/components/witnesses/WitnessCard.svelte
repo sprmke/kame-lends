@@ -1,6 +1,7 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card';
 	import GridListCardShell from '$lib/components/common/GridListCardShell.svelte';
+	import PartyCardHeader from '$lib/components/common/PartyCardHeader.svelte';
+	import StatStrip from '$lib/components/common/StatStrip.svelte';
 	import { createRowActionItems } from '$lib/components/common/action-buttons';
 	import { formatText } from '$lib/format';
 	import { countWitnessedLoans } from '$lib/witness-loans';
@@ -35,27 +36,16 @@
 <GridListCardShell
 	{viewHref}
 	{actionItems}
+	openLabel="Open {formatText(witness.name)}"
 	onQuickView={onQuickView ? () => onQuickView(witness) : undefined}
 >
 	{#snippet header()}
-		<Card.Title class="mb-2 truncate text-sm sm:text-base">{formatText(witness.name)}</Card.Title>
+		<PartyCardHeader name={witness.name} subtitle={witness.email || 'No email'} />
 	{/snippet}
-		<div class="grid grid-cols-2 gap-1.5">
-			<div class="dashboard-metric-cell p-2">
-				<p class="mb-1 text-[10px] text-muted-foreground">Email</p>
-				<p class="truncate text-xs font-medium">
-					{witness.email ? formatText(witness.email) : '-'}
-				</p>
-			</div>
-			<div class="dashboard-metric-cell p-2">
-				<p class="mb-1 text-[10px] text-muted-foreground">Contact</p>
-				<p class="truncate text-xs font-medium">
-					{witness.contactNumber ? formatText(witness.contactNumber) : '-'}
-				</p>
-			</div>
-			<div class="dashboard-metric-cell col-span-2 p-2">
-				<p class="mb-1 text-[10px] text-muted-foreground">Witnessed Loans</p>
-				<p class="text-xs font-semibold tabular-nums">{loanCount}</p>
-			</div>
-		</div>
+	<StatStrip
+		items={[
+			{ label: 'Contact', value: witness.contactNumber ? formatText(witness.contactNumber) : '-' },
+			{ label: 'Witnessed', value: loanCount }
+		]}
+	/>
 </GridListCardShell>

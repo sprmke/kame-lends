@@ -196,7 +196,7 @@
 							{#each editParts as part, index (index)}
 								{#if part.kind === 'token'}
 									<mark
-										class="m-0 rounded-sm bg-primary/15 p-0 text-primary shadow-none [box-decoration-break:clone]"
+										class="m-0 rounded-sm bg-primary/15 p-0 text-primary-strong shadow-none [box-decoration-break:clone]"
 									>{part.text}</mark>
 								{:else}
 									{part.text}
@@ -239,7 +239,7 @@
 					{:else}
 						{#each previewParts as part, index (index)}
 							{#if part.kind === 'token'}
-								<mark class="rounded-sm bg-primary/15 font-mono text-primary">{part.text}</mark>
+								<mark class="rounded-sm bg-primary/15 font-mono text-primary-strong">{part.text}</mark>
 							{:else}
 								<!-- eslint-disable-next-line svelte/no-at-html-tags -- preview escapes text, then restores only b and i -->
 								{@html formatTelegramPreviewText(part.text)}
@@ -275,7 +275,7 @@
 					class="min-h-11 min-w-0 flex-1 px-2 py-2 text-left"
 					onclick={() => insertToken(token)}
 				>
-					<code class="block font-mono text-xs font-semibold text-primary">{token}</code>
+					<code class="block font-mono text-xs font-semibold text-primary-strong">{token}</code>
 					<span class="mt-0.5 block text-xs text-muted-foreground">{row.label}</span>
 					{#if sample}
 						<span class="mt-0.5 block truncate text-xs text-muted-foreground/80">
@@ -290,7 +290,7 @@
 					onclick={() => copyToken(token)}
 				>
 					{#if copiedToken === token}
-						<Check class="size-3.5 text-primary" aria-hidden="true" />
+						<Check class="size-3.5 text-primary-strong" aria-hidden="true" />
 					{:else}
 						<Copy class="size-3.5" aria-hidden="true" />
 					{/if}

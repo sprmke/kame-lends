@@ -2,6 +2,7 @@
 	import DashboardPage from '$lib/components/common/DashboardPage.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import * as Card from '$lib/components/ui/card';
+	import * as Avatar from '$lib/components/ui/avatar';
 	import DownloadBackupButton from '$lib/components/common/DownloadBackupButton.svelte';
 	import DataHealthCard from '$lib/components/settings/DataHealthCard.svelte';
 	import AiUsageCard from '$lib/components/settings/AiUsageCard.svelte';
@@ -19,6 +20,19 @@
 	let { data } = $props();
 	const hasPartyLinks = $derived(Boolean(data.hasPartyLinks));
 	const rolesLabel = $derived(formatAccountRoles(data.accountRoles ?? []));
+	const initials = $derived(
+		(data.user?.name ?? data.user?.email ?? 'U')
+			.split(/\s+/)
+			.slice(0, 2)
+			.map((part: string) => part[0]?.toUpperCase() ?? '')
+			.join('')
+	);
+	const sections = $derived([
+		{ id: 'settings-templates', label: 'Templates' },
+		{ id: 'settings-payments', label: 'Payments' },
+		{ id: 'settings-notifications', label: 'Notifications' },
+		{ id: 'settings-data', label: 'Data' }
+	]);
 </script>
 
 <svelte:head><title>Settings</title></svelte:head>
@@ -30,29 +44,33 @@
 		showPriceToggle={false}
 	/>
 
-	<nav aria-label="Settings sections" class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-		<a class="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" href="#settings-account">Account</a>
-		<a class="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" href="#settings-templates">Templates</a>
-		<a class="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" href="#settings-payments">Payments</a>
-		<a class="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" href="#settings-notifications">Notifications</a>
-		<a class="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" href="#settings-data">Data</a>
+	<section
+		id="settings-account"
+		class="hero-orange flex items-center gap-4 p-5 lg:p-6"
+		aria-label="Account"
+	>
+		<Avatar.Root class="size-16 shrink-0 ring-4 ring-white/30 after:hidden">
+			<Avatar.Image src={data.user?.image ?? undefined} alt="" />
+			<Avatar.Fallback class="bg-white text-lg font-bold text-[#ad4907]">{initials}</Avatar.Fallback>
+		</Avatar.Root>
+		<div class="min-w-0 space-y-1.5">
+			<p class="truncate text-lg leading-tight font-extrabold">{data.user?.name}</p>
+			<p class="truncate text-sm text-white/85">{data.user?.email}</p>
+			<span
+				class="inline-flex w-fit items-center rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#17181c]"
+			>
+				{rolesLabel}
+			</span>
+		</div>
+	</section>
+
+	<nav aria-label="Settings sections" class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+		{#each sections as section (section.id)}
+			<a class="chip shrink-0" href="#{section.id}">{section.label}</a>
+		{/each}
 	</nav>
 
-	<Card.Root id="settings-account">
-		<Card.Header class="pb-2">
-			<Card.Title>Account</Card.Title>
-		</Card.Header>
-		<Card.Content>
-			<dl class="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[5rem_1fr]">
-				<dt class="text-muted-foreground">Name</dt>
-				<dd class="min-w-0 font-medium">{data.user?.name}</dd>
-				<dt class="text-muted-foreground">Email</dt>
-				<dd class="min-w-0 break-all font-medium">{data.user?.email}</dd>
-				<dt class="text-muted-foreground">Roles</dt>
-				<dd class="min-w-0 font-medium">{rolesLabel}</dd>
-			</dl>
-		</Card.Content>
-	</Card.Root>
+	<h2 class="section-label pt-1">Workspace</h2>
 
 	<div id="settings-templates">
 		<LoanTemplatesManager
@@ -80,14 +98,10 @@
 		<PaymentMethodsManager initialMethods={data.paymentMethods ?? []} />
 	</div>
 
-	{#if data.isPlatformOwner}
-		<div id="settings-health"><DataHealthCard /></div>
-		<div id="settings-usage"><AiUsageCard /></div>
-		<div id="settings-deleted"><RecentlyDeletedCard /></div>
-	{/if}
+	<h2 class="section-label pt-1">Preferences</h2>
 
 	<div id="settings-install"><InstallAppCard /></div>
-	<div id="settings-notifications">
+	<div id="settings-notifications" class="space-y-4">
 		<PushNotificationsCard initialPreferences={data.pushPreferences} />
 		<EmailNotificationsCard
 			initialPreferences={data.emailPreferences}
@@ -95,9 +109,18 @@
 		/>
 	</div>
 
+	{#if data.isPlatformOwner}
+		<h2 class="section-label pt-1">Admin</h2>
+		<div id="settings-health"><DataHealthCard /></div>
+		<div id="settings-usage"><AiUsageCard /></div>
+		<div id="settings-deleted"><RecentlyDeletedCard /></div>
+	{/if}
+
+	<h2 class="section-label pt-1">Data</h2>
+
 	<Card.Root id="settings-data">
 		<Card.Header>
-			<Card.Title>Data & maintenance</Card.Title>
+			<Card.Title>Backups</Card.Title>
 		</Card.Header>
 		<Card.Content class="flex flex-wrap gap-2 max-lg:flex-col max-lg:*:w-full">
 			<DownloadBackupButton downloadLabel="Download my data" />

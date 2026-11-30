@@ -174,16 +174,16 @@
 	const nearLimit = $derived(text.length > MAX_MESSAGE_CHARS * 0.8);
 </script>
 
-<div class="relative border-t border-border/55 bg-background/95 px-2.5 pt-2 pb-[max(0.625rem,var(--safe-area-bottom))]">
+<div class="relative bg-background px-3 pt-2 pb-[max(0.75rem,var(--safe-area-bottom))]">
 	{#if pins.length > 0 || pageLabel}
 		<div class="mb-1.5 flex flex-wrap gap-1">
 			{#if pageLabel}
-				<span class="inline-flex items-center gap-1 rounded-full bg-muted/70 px-2 py-0.5 text-[10px] text-muted-foreground">
+				<span class="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">
 					{pageLabel}
 				</span>
 			{/if}
 			{#each pins as pin (pin.type + String(pin.id))}
-				<span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+				<span class="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-1 text-[11px] font-semibold text-primary-strong">
 					{pin.label}
 					<button
 						type="button"
@@ -199,7 +199,7 @@
 	{/if}
 
 	{#if imageDataUrl}
-		<div class="mb-1.5 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 p-1.5">
+		<div class="mb-2 flex items-center gap-2 rounded-2xl bg-card p-2 shadow-[var(--shadow-card)]">
 			<!-- eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -->
 			<img src={imageDataUrl} alt="Attachment preview" class="size-9 rounded object-cover" />
 			<span class="min-w-0 flex-1 text-[10.5px] text-muted-foreground">Image attached. It is processed in memory and not saved.</span>
@@ -234,13 +234,13 @@
 	{/if}
 
 	<div
-		class="flex items-end gap-1 rounded-xl border border-border/70 bg-card px-1.5 py-1 shadow-sm focus-within:border-primary/50"
+		class="flex items-end gap-0.5 rounded-[1.75rem] border border-black/[0.04] bg-card p-1.5 shadow-[var(--shadow-card)] focus-within:border-primary/50 dark:border-white/[0.08]"
 		ondragover={(event) => event.preventDefault()}
 		ondrop={onDrop}
 	>
 		<button
 			type="button"
-			class="native-press mb-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+			class="native-press inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
 			aria-label="Quick tools"
 			disabled={streaming}
 			onclick={() => {
@@ -252,7 +252,7 @@
 		</button>
 		<button
 			type="button"
-			class="native-press mb-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+			class="native-press inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
 			aria-label="Pin a borrower, investor, or loan"
 			disabled={streaming}
 			onclick={() => {
@@ -271,8 +271,8 @@
 			bind:value={text}
 			rows="1"
 			maxlength={MAX_MESSAGE_CHARS}
-			placeholder="Ask about your loans…"
-			class="max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1 py-1.5 text-[13px] leading-5 outline-none placeholder:text-muted-foreground/70"
+			placeholder="Ask Kame…"
+			class="max-h-40 min-h-10 flex-1 resize-none bg-transparent px-1.5 py-2.5 text-[16px] leading-5 outline-none placeholder:text-muted-foreground/80 lg:text-sm"
 			oninput={(event) => detectMention(text, event.currentTarget.selectionStart ?? text.length)}
 			onkeydown={onKeydown}
 			onpaste={onPaste}
@@ -280,19 +280,19 @@
 		></textarea>
 		<button
 			type="button"
-			class="native-press mb-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+			class="native-press inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
 			aria-label="Attach an image"
 			disabled={streaming || attachmentBusy}
 			onclick={() => fileInput?.click()}
 		>
-			{#if imageDataUrl}<ImagePlus class="size-4 text-primary" />{:else}<Paperclip class="size-4" />{/if}
+			{#if imageDataUrl}<ImagePlus class="size-4 text-primary-strong" />{:else}<Paperclip class="size-4" />{/if}
 		</button>
 		{#if speech.supported}
 			<button
 				type="button"
 				class={[
-					'native-press mb-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-muted',
-					speech.listening ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground'
+					'native-press inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted',
+					speech.listening ? 'bg-primary-soft text-primary-strong' : 'text-muted-foreground hover:text-foreground'
 				]}
 				aria-label={speech.listening ? 'Stop voice input' : 'Speak your question'}
 				aria-pressed={speech.listening}
@@ -307,7 +307,7 @@
 				type="button"
 				size="icon"
 				variant="secondary"
-				class="mb-0.5 size-8 shrink-0 rounded-lg"
+				class="size-10 shrink-0 rounded-full"
 				onclick={onStop}
 				aria-label="Stop the answer"
 			>
@@ -317,7 +317,7 @@
 			<Button
 				type="button"
 				size="icon"
-				class="mb-0.5 size-8 shrink-0 rounded-lg"
+				class="size-10 shrink-0 rounded-full"
 				disabled={!canSend}
 				onclick={send}
 				aria-label="Send question"

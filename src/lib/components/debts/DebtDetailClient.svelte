@@ -8,13 +8,10 @@
 	import { createIsMobileOverlay } from '$lib/composables/use-media-query.svelte';
 	import DebtSummaryPreview from '$lib/components/debts/DebtSummaryPreview.svelte';
 	import * as Card from '$lib/components/ui/card';
-	import { Badge } from '$lib/components/ui/badge';
 	import { toast } from '$lib/toast';
 	import { formatCurrency, formatDateShort, formatPercentage, formatText } from '$lib/format';
 	import { normalizeDebtFees } from '$lib/debt-calculations';
 	import type { DebtWithInvestorAndPeriods, Investor } from '$lib/types';
-	import { ODD_LAST_TWO_COL_GRID } from '$lib/summary-grid';
-	import { cn } from '$lib/utils';
 	import { toDateKey } from '$lib/dates/business-date';
 
 	interface Props {
@@ -96,56 +93,63 @@
 			showPriceToggle={false}
 		/>
 
-		<Card.Root>
-			<Card.Header>
-				<Card.Title>Bank Loan Summary</Card.Title>
-			</Card.Header>
-			<Card.Content>
-				<div
-					class={cn(ODD_LAST_TWO_COL_GRID, 'grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5')}
+		<section class="hero-dark p-5 lg:p-6" aria-label="Bank Loan Summary">
+			<div class="flex items-start justify-between gap-3">
+				<p class="text-[13px] font-medium text-white/70">Principal</p>
+				<span
+					class="rounded-full bg-white/12 px-2.5 py-1 text-[11px] leading-none font-semibold capitalize"
 				>
-					<div class="rounded-lg bg-muted/50 p-3">
-						<p class="mb-1 text-xs text-muted-foreground">Principal</p>
-						<p class="text-sm font-semibold">{formatCurrency(debt.amount)}</p>
-					</div>
-					<div class="rounded-lg bg-muted/50 p-3">
-						<p class="mb-1 text-xs text-muted-foreground">Start Date</p>
-						<p class="text-sm font-semibold">{formatDateShort(debt.date)}</p>
-					</div>
-					<div class="rounded-lg bg-muted/50 p-3">
-						<p class="mb-1 text-xs text-muted-foreground">Interest Rate</p>
-						<p class="text-sm font-semibold">{formatPercentage(Number(debt.interestRate), 2)}</p>
-					</div>
-					<div class="rounded-lg bg-muted/50 p-3">
-						<p class="mb-1 text-xs text-muted-foreground">Accrual Period</p>
-						<Badge variant="secondary">{debt.interestInterval}</Badge>
-					</div>
-					<div class="rounded-lg bg-muted/50 p-3">
-						<p class="mb-1 text-xs text-muted-foreground">Duration</p>
-						<p class="text-sm font-semibold">{debt.durationMonths} months</p>
-					</div>
+					{debt.interestInterval}
+				</span>
+			</div>
+			<p
+				class="mt-1 text-[1.875rem] leading-tight font-extrabold break-all tabular-nums lg:text-[2.25rem]"
+			>
+				{formatCurrency(debt.amount)}
+			</p>
+			<dl class="mt-5 grid grid-cols-3 gap-2 lg:gap-3">
+				<div class="min-w-0 rounded-2xl bg-white/10 px-2.5 py-2.5 sm:px-3">
+					<dt class="truncate text-[11px] text-white/65">Interest Rate</dt>
+					<dd class="mt-0.5 truncate text-[13px] font-bold sm:text-sm tabular-nums">
+						{formatPercentage(Number(debt.interestRate), 2)}
+					</dd>
 				</div>
+				<div class="min-w-0 rounded-2xl bg-white/10 px-2.5 py-2.5 sm:px-3">
+					<dt class="truncate text-[11px] text-white/65">Duration</dt>
+					<dd class="mt-0.5 truncate text-[13px] font-bold sm:text-sm">{debt.durationMonths} months</dd>
+				</div>
+				<div class="min-w-0 rounded-2xl bg-white/10 px-2.5 py-2.5 sm:px-3">
+					<dt class="truncate text-[11px] text-white/65">Start Date</dt>
+					<dd class="mt-0.5 truncate text-[13px] font-bold sm:text-sm">{formatDateShort(debt.date)}</dd>
+				</div>
+			</dl>
+		</section>
 
-				{#if fees.length > 0}
-					<div class="mt-4 space-y-2">
-						<p class="text-xs font-semibold text-muted-foreground">Additional Fees</p>
-						{#each fees as fee, index (index)}
-							<div class="flex justify-between rounded border p-2 text-sm">
-								<span>{fee.label}</span>
-								<span class="font-medium">{formatCurrency(fee.amount)}</span>
+		{#if fees.length > 0 || debt.notes}
+			<Card.Root>
+				<Card.Content class="space-y-4">
+					{#if fees.length > 0}
+						<div class="space-y-2">
+							<p class="section-label">Additional Fees</p>
+							<div class="divide-y divide-border">
+								{#each fees as fee, index (index)}
+									<div class="flex justify-between gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
+										<span>{fee.label}</span>
+										<span class="font-semibold tabular-nums">{formatCurrency(fee.amount)}</span>
+									</div>
+								{/each}
 							</div>
-						{/each}
-					</div>
-				{/if}
-
-				{#if debt.notes}
-					<div class="mt-4 space-y-1">
-						<p class="text-xs font-semibold text-muted-foreground">Notes</p>
-						<p class="text-sm text-muted-foreground">{debt.notes}</p>
-					</div>
-				{/if}
-			</Card.Content>
-		</Card.Root>
+						</div>
+					{/if}
+					{#if debt.notes}
+						<div class="space-y-1">
+							<p class="section-label">Notes</p>
+							<p class="text-sm text-muted-foreground">{debt.notes}</p>
+						</div>
+					{/if}
+				</Card.Content>
+			</Card.Root>
+		{/if}
 
 		<DebtSummaryPreview
 			principal={String(debt.amount)}

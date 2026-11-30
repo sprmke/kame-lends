@@ -66,21 +66,21 @@
 	});
 </script>
 
-<div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+<div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 lg:px-4">
 	{#if messages.length === 0 && !loading}
 		<div class="flex h-full flex-col items-center justify-center px-2 py-8 text-center">
-			<div class="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-				<Sparkles class="size-5" />
+			<div class="btn-gradient flex size-14 items-center justify-center rounded-full text-primary-foreground shadow-[var(--shadow-primary)]">
+				<Sparkles class="size-6" />
 			</div>
-			<p class="mt-3 text-[15px] font-semibold tracking-tight">Ask about your lending data</p>
-			<p class="mt-1 max-w-[16rem] text-[11.5px] leading-snug text-muted-foreground">
+			<p class="mt-4 text-lg font-bold tracking-tight">Ask about your lending data</p>
+			<p class="mt-1 max-w-[18rem] text-[13px] leading-snug text-muted-foreground">
 				Balances, dues, interest, and payments, with the math shown.
 			</p>
-			<div class="mt-4 grid w-full max-w-[19rem] grid-cols-1 gap-1.5">
+			<div class="mt-5 flex w-full max-w-sm flex-col items-stretch gap-2">
 				{#each starters as starter}
 					<button
 						type="button"
-						class="native-press rounded-lg border border-border/60 bg-card px-3 py-2 text-left text-[12px] font-medium hover:border-primary/40 hover:bg-primary/[0.03]"
+						class="native-press min-h-11 rounded-2xl border border-border bg-card px-4 py-2.5 text-left text-[13px] font-medium hover:border-primary/45 hover:bg-primary-soft"
 						onclick={() => onAsk(starter.prompt)}
 					>
 						{starter.label}
@@ -101,23 +101,23 @@
 				</div>
 			{/if}
 			{#if error && !streaming}
-				<div class="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-[11.5px] text-destructive">
+				<div class="rounded-2xl bg-destructive-soft px-4 py-3 text-[13px] text-destructive">
 					{error.message}
 				</div>
 			{/if}
 			{#each messages as message, index (message.id)}
 				{#if message.role === 'user'}
 					<div class="flex justify-end">
-						<div class="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3 py-2 text-[13px] leading-relaxed text-primary-ink">
-							<MarkdownText text={message.text} class="text-primary-ink" />
+						<div class="btn-gradient max-w-[85%] rounded-[1.25rem] rounded-br-md px-4 py-2.5 text-sm leading-relaxed text-primary-foreground shadow-[var(--shadow-primary)]">
+							<MarkdownText text={message.text} class="text-primary-foreground" />
 						</div>
 					</div>
 				{:else}
 					<div class="flex gap-2">
-						<div class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-							<Sparkles class="size-3" />
+						<div class="btn-gradient mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-primary-foreground">
+							<Sparkles class="size-4" />
 						</div>
-						<div class="min-w-0 flex-1">
+						<div class="min-w-0 flex-1 rounded-[1.25rem] rounded-tl-md bg-card px-4 py-3 text-sm shadow-[var(--shadow-card)]">
 							<AssistantTurn
 								{message}
 								steps={index === messages.length - 1 ? steps : (message.toolTrace ?? [])}

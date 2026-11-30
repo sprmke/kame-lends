@@ -19,8 +19,8 @@
 			<div class="lg:col-span-5">
 				<Logo size="lg" showIcon={true} />
 				<p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
-					Professional lending management. Track loans, investors, and
-					{SHOW_TRANSACTIONS_UI ? 'transactions' : 'bank loans'} in one modern platform.
+					Track loans, investors, and
+					{SHOW_TRANSACTIONS_UI ? 'transactions' : 'bank loans'} in one place.
 				</p>
 				<Button href="/signin" class="group mt-6 rounded-2xl shadow-[var(--shadow-soft)]">
 					Get Started
@@ -36,7 +36,7 @@
 							<li>
 								<a
 									href={link.href}
-									class="text-sm text-muted-foreground transition-colors hover:text-primary"
+									class="text-sm text-muted-foreground transition-colors hover:text-primary-strong"
 								>
 									{link.label}
 								</a>
@@ -50,7 +50,7 @@
 						<li>
 							<a
 								href="/signin"
-								class="text-sm text-muted-foreground transition-colors hover:text-primary"
+								class="text-sm text-muted-foreground transition-colors hover:text-primary-strong"
 							>
 								Sign In
 							</a>
@@ -66,8 +66,8 @@
 				{APP_NAME}. All rights reserved.
 			</p>
 			<div class="flex justify-center gap-4 text-sm">
-				<a class="text-muted-foreground transition-colors hover:text-primary" href="/terms">Terms</a>
-				<a class="text-muted-foreground transition-colors hover:text-primary" href="/privacy">Privacy</a>
+				<a class="text-muted-foreground transition-colors hover:text-primary-strong" href="/terms">Terms</a>
+				<a class="text-muted-foreground transition-colors hover:text-primary-strong" href="/privacy">Privacy</a>
 			</div>
 		</div>
 	</div>

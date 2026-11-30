@@ -15,7 +15,7 @@
 	bind:this={ref}
 	data-slot="card"
 	data-size={size}
-	class={cn("group/card flex flex-col overflow-hidden rounded-3xl border border-border/50 bg-card text-sm text-card-foreground shadow-[var(--shadow-elevated)] [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-t-3xl *:[img:last-child]:rounded-b-3xl", className)}
+	class={cn("group/card flex flex-col overflow-hidden rounded-[var(--radius)] border border-black/[0.035] bg-card text-sm text-card-foreground shadow-[var(--shadow-card)] dark:border-white/[0.06] [--card-spacing:--spacing(5)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-t-[var(--radius)] *:[img:last-child]:rounded-b-[var(--radius)]", className)}
 	{...restProps}
 >
 	{@render children?.()}

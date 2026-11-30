@@ -2,7 +2,7 @@
 	import MultiSelectFilter from '$lib/components/common/MultiSelectFilter.svelte';
 	import RangeFilter from '$lib/components/common/RangeFilter.svelte';
 	import SingleSelectFilter from '$lib/components/common/SingleSelectFilter.svelte';
-	import { DEBT_INTERVAL_FILTER_OPTIONS } from '$lib/list-filters';
+	import { DEBT_INTERVAL_FILTER_OPTIONS, LIST_FILTER_PANEL_TRIGGER_CLASS } from '$lib/list-filters';
 	import { Users } from 'lucide-svelte';
 	import type { MultiSelectOption } from '$lib/components/common/MultiSelectFilter.svelte';
 
@@ -44,6 +44,7 @@
 	<div class="space-y-2">
 		<p class="text-xs font-semibold">Repaid Bank Loans</p>
 		<SingleSelectFilter
+			class={LIST_FILTER_PANEL_TRIGGER_CLASS}
 			options={REPAYMENT_FILTER_OPTIONS}
 			value={showPastDebts ? 'show' : 'hide'}
 			onChange={(value) => onShowPastDebtsChange(value === 'show')}

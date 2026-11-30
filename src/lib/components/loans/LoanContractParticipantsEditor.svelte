@@ -249,7 +249,7 @@
 									class="flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted"
 									onclick={() => selectContactForWitness(number, contact)}
 								>
-									<div class="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary">
+									<div class="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary-strong">
 										<UserRound class="h-3.5 w-3.5" />
 									</div>
 									<div class="min-w-0 flex-1">
@@ -358,7 +358,7 @@
 <div class="space-y-5">
 	<div class="rounded-xl border border-border bg-background p-4">
 		<div class="mb-4 flex items-start gap-3">
-			<div class="rounded-lg bg-primary/10 p-2 text-primary">
+			<div class="rounded-lg bg-primary/10 p-2 text-primary-strong">
 				<UsersRound class="h-4 w-4" />
 			</div>
 			<div>

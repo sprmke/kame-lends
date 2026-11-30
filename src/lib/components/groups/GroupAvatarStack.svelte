@@ -28,9 +28,9 @@
 
 	const avatarClass = $derived(
 		cn(
-			'flex items-center justify-center rounded-full border-2 border-background bg-muted font-semibold text-muted-foreground',
-			size === 'sm' && 'size-7 text-[10px]',
-			size === 'md' && 'size-8 text-xs'
+			'flex shrink-0 items-center justify-center rounded-full border-2 border-card bg-primary-tint font-bold text-primary-strong',
+			size === 'sm' && 'size-8 text-[10px]',
+			size === 'md' && 'size-9 text-xs'
 		)
 	);
 </script>

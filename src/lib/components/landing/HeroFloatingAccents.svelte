@@ -34,7 +34,7 @@
 		class="flex items-center gap-2.5 rounded-2xl border border-primary/25 bg-card/95 px-3.5 py-2.5 shadow-[var(--shadow-elevated-lg)] backdrop-blur-md"
 	>
 		<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/12">
-			<BellRing class="h-4 w-4 text-primary" />
+			<BellRing class="h-4 w-4 text-primary-strong" />
 		</span>
 		<div class="min-w-0">
 			<p class="text-[10px] font-medium text-muted-foreground">Due this week</p>

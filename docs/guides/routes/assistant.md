@@ -6,13 +6,13 @@ Architecture: [`docs/architecture/ai-assistant.md`](../architecture/ai-assistant
 
 ## Surfaces
 
-| Surface          | Behavior                                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop launcher | Floating **Ask** button bottom-right (also `⌘/Ctrl + J`). Opens a 26rem right-docked panel. At 1280px+ the app shell makes room (`html.assistant-docked`). The panel chunk loads on first open. |
-| Phone            | **Ask** button above the dock opens a full-height bottom sheet. The composer respects the safe area and the on-screen keyboard.                                                                 |
-| Full page        | `/assistant` and `/assistant/[conversationId]`. History rail at `lg+`, sheet history on phone. Deep-linkable.                                                                                   |
-| Hidden when      | `GET /api/ai/status` reports `assistant_chat: false`, the user is signed out, or the account is outside `AI_ASSISTANT_ROLLOUT`. The nav item is filtered out when disabled.                     |
-| Offline          | The launcher stays visible but the composer POST returns the service worker's offline JSON; the panel shows the error. Conversations are never cached.                                          |
+| Surface          | Behavior                                                                                                                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop launcher | Floating orange-gradient **Ask Kame** button bottom-right (also `⌘/Ctrl + J`). Opens a 26rem right-docked panel. At 1280px+ the app shell makes room (`html.assistant-docked`). The panel chunk loads on first open. Hidden on `/assistant`. |
+| Phone            | **Ask Kame** above the dock opens a full-height bottom sheet. The composer respects the safe area and the on-screen keyboard.                                                                                                                |
+| Full page        | `/assistant` and `/assistant/[conversationId]`. History rail at `lg+`, sheet history on phone. Deep-linkable. Pill composer, orange user bubbles, white assistant bubbles.                                                                   |
+| Hidden when      | `GET /api/ai/status` reports `assistant_chat: false`, the user is signed out, or the account is outside `AI_ASSISTANT_ROLLOUT`. The nav item is filtered out when disabled.                                                                  |
+| Offline          | The launcher stays visible but the composer POST returns the service worker's offline JSON; the panel shows the error. Conversations are never cached.                                                                                       |
 
 ## A turn
 

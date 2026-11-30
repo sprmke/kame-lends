@@ -18,19 +18,15 @@
 	class={cn('mobile-brand-hero fixed inset-x-0 top-0 z-40 pt-safe lg:hidden', className)}
 	style="padding-left: var(--safe-area-left); padding-right: var(--safe-area-right);"
 >
-	<div class="flex h-[var(--mobile-top-bar-height)] items-center gap-2 px-3">
+	<div class="flex h-[var(--mobile-top-bar-height)] items-center gap-2 px-4">
 		<a
 			href="/dashboard"
-			class="native-press flex min-w-0 flex-1 items-center gap-2"
+			class="native-press flex min-w-0 flex-1 items-center gap-2.5"
 			aria-label={APP_NAME}
 		>
-			<BrandIcon size="sm" variant="glass" />
-			<span
-				class="min-w-0 truncate text-[15px] font-semibold tracking-tight text-primary-foreground"
-			>
-				{brandPrimary}{#if brandAccent}<span class="font-semibold text-primary-foreground/80"
-					>&nbsp;{brandAccent}</span
-				>{/if}
+			<BrandIcon size="md" />
+			<span class="min-w-0 truncate text-[17px] font-extrabold tracking-tight text-foreground">
+				{brandPrimary}{#if brandAccent}<span class="text-primary-strong">&nbsp;{brandAccent}</span>{/if}
 			</span>
 		</a>
 		{#if actions}

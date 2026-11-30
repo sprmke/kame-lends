@@ -85,7 +85,7 @@
 			type="button"
 			title={primaryLabel}
 			class={cn(
-				'flex h-11 w-full items-center justify-center rounded-xl bg-primary/15 text-primary transition-all duration-200 hover:bg-primary/20',
+				'flex h-11 w-full items-center justify-center rounded-xl bg-primary/15 text-primary-strong transition-all duration-200 hover:bg-primary/20',
 				className
 			)}
 			onclick={() => void runInstall()}

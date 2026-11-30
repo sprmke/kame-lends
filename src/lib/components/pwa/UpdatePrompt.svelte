@@ -12,7 +12,7 @@
 
 {#if updateReady && isStandaloneDisplay()}
 	<div
-		class="fixed inset-x-4 z-[45] rounded-2xl border border-border/60 bg-card p-4 shadow-lg bottom-[calc(5.5rem+var(--safe-area-bottom))] lg:inset-x-auto lg:right-4 lg:bottom-4 lg:max-w-sm"
+		class="fixed inset-x-4 z-[45] rounded-[1.5rem] border border-black/[0.04] bg-card p-4 shadow-[var(--shadow-elevated-lg)] dark:border-white/[0.08] bottom-[calc(5.5rem+var(--safe-area-bottom))] lg:inset-x-auto lg:right-4 lg:bottom-4 lg:max-w-sm"
 		role="dialog"
 		aria-label="Update available"
 	>

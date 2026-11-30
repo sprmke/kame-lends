@@ -232,7 +232,7 @@
 						{/if}
 					</Table.Cell>
 					<Table.Cell class="hidden md:table-cell text-right text-xs text-muted-foreground">
-						{loan.dueDate ? formatDateVeryShort(loan.dueDate) : '—'}
+						{loan.dueDate ? formatDateVeryShort(loan.dueDate) : '-'}
 					</Table.Cell>
 					<Table.Cell data-loan-row-actions onclick={(e) => e.stopPropagation()}>
 						<ActionButtons

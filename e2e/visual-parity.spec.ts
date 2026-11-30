@@ -209,7 +209,7 @@ test("investors, bank loans, and settings pages keep their titles and layout", a
   await expect(
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Data & maintenance")).toBeVisible();
+  await expect(page.getByText("Backups", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Account, payment methods, backups, and maintenance tools."),
   ).toBeVisible();

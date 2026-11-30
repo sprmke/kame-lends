@@ -61,7 +61,7 @@
 				aria-label="Copy answer"
 				onclick={() => void copy()}
 			>
-				{#if copied}<Check class="size-3.5 text-emerald-600" />{:else}<Copy class="size-3.5" />{/if}
+				{#if copied}<Check class="size-3.5 text-success" />{:else}<Copy class="size-3.5" />{/if}
 			</button>
 			{#if canRegenerate}
 				<button
@@ -77,7 +77,7 @@
 				type="button"
 				class={[
 					'native-press inline-flex size-7 items-center justify-center rounded-md hover:bg-muted',
-					message.feedback === 1 ? 'text-emerald-600' : 'text-muted-foreground hover:text-foreground'
+					message.feedback === 1 ? 'text-success' : 'text-muted-foreground hover:text-foreground'
 				]}
 				aria-label="Helpful"
 				aria-pressed={message.feedback === 1}

@@ -119,7 +119,7 @@
 	<Collapsible.Root onOpenChange={(open) => open && onOpen?.()}>
 		<Card.Header>
 			<Collapsible.Trigger class="flex w-full items-start gap-3 text-left">
-				<div class="rounded-lg bg-primary/10 p-2 text-primary">
+				<div class="rounded-lg bg-primary/10 p-2 text-primary-strong">
 					<FileText class="h-4 w-4" />
 				</div>
 				<div class="space-y-1">

@@ -29,7 +29,7 @@
 	<Card.Root id="install-app" class="scroll-mt-24 overflow-hidden border-primary/15">
 		<Card.Header class="flex flex-row items-start gap-3 space-y-0 pb-2">
 			<span
-				class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+				class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary-strong"
 				aria-hidden="true"
 			>
 				<Smartphone class="size-5" />

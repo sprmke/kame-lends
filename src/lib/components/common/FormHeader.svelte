@@ -57,9 +57,9 @@
 >
 	<div class="min-w-0 flex-1">
 		{#if isEmbedded}
-			<h1 class="text-base font-medium tracking-tight">{displayTitle}</h1>
+			<h1 class="text-lg font-bold tracking-tight">{displayTitle}</h1>
 		{:else}
-			<h1 class="text-lg font-medium tracking-tight">{displayTitle}</h1>
+			<h1 class="page-title">{displayTitle}</h1>
 		{/if}
 		{#if description}
 			<p class="mt-1 text-sm text-muted-foreground">{formatText(description)}</p>

@@ -126,7 +126,7 @@
 								/>
 								<button
 									type="button"
-									class="inline-flex size-6 items-center justify-center rounded text-primary hover:bg-primary/10"
+									class="inline-flex size-6 items-center justify-center rounded text-primary-strong hover:bg-primary/10"
 									aria-label="Save title"
 									onclick={commitRename}
 								>

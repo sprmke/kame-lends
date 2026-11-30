@@ -32,11 +32,11 @@
 	let { metrics, class: className }: Props = $props();
 
 	const defaultStyles = [
-		{ icon: Wallet, accentClassName: 'bg-primary/12 text-primary' },
-		{ icon: Activity, accentClassName: 'bg-chart-5/15 text-chart-5' },
-		{ icon: CheckCircle2, accentClassName: 'bg-chart-4/12 text-chart-4' },
-		{ icon: TrendingUp, accentClassName: 'bg-chart-2/12 text-chart-2' },
-		{ icon: CircleDollarSign, accentClassName: 'bg-chart-1/12 text-chart-1' }
+		{ icon: Wallet, accentClassName: 'bg-primary-tint text-primary-strong' },
+		{ icon: Activity, accentClassName: 'bg-warning-soft text-warning' },
+		{ icon: CheckCircle2, accentClassName: 'bg-info-soft text-info' },
+		{ icon: TrendingUp, accentClassName: 'bg-success-soft text-success' },
+		{ icon: CircleDollarSign, accentClassName: 'bg-primary-tint text-primary-strong' }
 	];
 
 	function isMetricEmpty(metric: MetricItem) {
@@ -47,7 +47,7 @@
 
 	function resolveValue(metric: MetricItem) {
 		if (metric.amount !== undefined) return formatCurrency(metric.amount);
-		return metric.value ?? '—';
+		return metric.value ?? '-';
 	}
 
 	function resolveSubValue(metric: MetricItem) {
@@ -65,7 +65,7 @@
 	const lastVisibleIndex = $derived(metrics.findLastIndex((m) => !isMetricEmpty(m)));
 </script>
 
-<div class={cn('grid min-w-0 items-stretch gap-2.5 md:gap-5', gridCols)}>
+<div class={cn('grid min-w-0 items-stretch gap-3 md:gap-4', gridCols, visibleCount === 0 && 'max-lg:hidden')}>
 	{#each metrics as metric, index}
 		{@const defaults = defaultStyles[index % defaultStyles.length]}
 		{@const Icon = metric.icon ?? defaults.icon}
@@ -73,7 +73,7 @@
 		{@const subValue = resolveSubValue(metric)}
 		<Card.Root
 			class={cn(
-				'group flex h-full min-w-0 surface-card-interactive border-border/40',
+				'group flex h-full min-w-0 surface-card-interactive',
 				empty && 'hidden lg:block',
 				getOddLastVisibleMobileSpan({
 					empty,
@@ -83,41 +83,36 @@
 				})
 			)}
 		>
-			<Card.Content
-				class={cn(
-					'flex h-full w-full min-w-0 flex-col gap-1 p-3 md:p-5',
-					subValue && 'min-h-28 md:min-h-[7.5rem]'
-				)}
-			>
-				<div class="flex items-center justify-between gap-2">
-					<p class="min-w-0 text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+			<Card.Content class="flex h-full w-full min-w-0 flex-col gap-3 p-4 md:p-5">
+				<div class="flex items-start justify-between gap-2">
+					<div
+						class={cn(
+							'inline-flex size-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105',
+							metric.accentClassName ?? defaults.accentClassName
+						)}
+					>
+						<Icon class="size-[18px]" />
+					</div>
+					{#if metric.detail}
+						<MetricDetail label={metric.label} detail={metric.detail} />
+					{/if}
+				</div>
+				<div class="min-w-0 space-y-0.5">
+					<p
+						class={cn(
+							'text-lg leading-tight font-extrabold tracking-tight break-words tabular-nums lg:text-[1.375rem]',
+							metric.valueClassName
+						)}
+					>
+						{resolveValue(metric)}
+					</p>
+					<p class="min-w-0 text-[13px] leading-snug font-medium text-muted-foreground">
 						{metric.label}
 					</p>
-					<div class="flex shrink-0 items-center gap-1">
-						{#if metric.detail}
-							<MetricDetail label={metric.label} detail={metric.detail} />
-						{/if}
-						<div
-							class={cn(
-								'icon-well-sm shrink-0 transition-transform duration-300 group-hover:scale-105',
-								metric.accentClassName ?? defaults.accentClassName
-							)}
-						>
-							<Icon class="h-3 w-3" />
-						</div>
-					</div>
 				</div>
-				<p
-					class={cn(
-						'text-[15px] leading-snug font-semibold break-words tabular-nums lg:text-lg',
-						metric.valueClassName
-					)}
-				>
-					{resolveValue(metric)}
-				</p>
 				{#if subValue}
 					<p
-						class="mt-auto text-xs leading-relaxed break-words text-muted-foreground lg:text-sm"
+						class="mt-auto w-fit rounded-full bg-muted px-2.5 py-1 text-xs leading-snug font-medium break-words text-muted-foreground"
 					>
 						{subValue}
 					</p>
