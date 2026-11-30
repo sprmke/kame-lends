@@ -86,3 +86,9 @@ Offline caches hold SSR HTML and JSON the signed-in user already fetched. Data i
 2. Set VAPID env vars on Vercel.
 3. Verify install (Chrome desktop), offline revisit, update prompt, push test from Settings.
 4. Optional: `bun run pwa:capture-screenshots` after preview for real install-dialog screenshots.
+
+### Approved Lend icon exports
+
+`bun run brand:assets` regenerates install icons from `src/lib/brand-mark.ts`: 96/192/512 standard PNGs, 192/512 maskable PNGs with the mark inside the safe circle, a full-bleed 180px Apple touch icon, shortcut icons, and a transparent white notification glyph. Apple applies its own corner mask. Additional export sizes are documented in `static/brand/README.md`.
+
+The manifest omits the former install-preview screenshots: they were cropped promotional artwork with the retired turtle logo, rather than dashboard captures. Run the capture script against seeded data before adding real screenshots back. Standard installation remains available without the optional screenshot gallery.

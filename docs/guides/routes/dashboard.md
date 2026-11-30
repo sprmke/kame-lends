@@ -4,6 +4,8 @@ Status: **Documented**
 
 ## Behavior
 
+**Shared branding:** the approved abstract Lend mark (two complementary rounded forms) appears in the shared logo, with a flat orange tile or the mobile header’s glass treatment. Browser/install icons and social metadata use the same vector source; see `docs/PROJECT.md` → Brand / logo.
+
 **Page header:** Title **Dashboard**. Subtitle from `PAGE_DESCRIPTIONS.dashboard` (`src/lib/page-descriptions.ts`).
 
 Signed-in overview of lending performance: orange portfolio hero, quick-action tiles, activity panels, analytics charts, and portfolio distribution. Unauthenticated users redirect to `/signin`.

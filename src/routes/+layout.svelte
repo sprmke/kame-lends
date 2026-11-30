@@ -152,7 +152,8 @@
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content={APP_NAME} />
 	<meta name="twitter:description" content={APP_DESCRIPTION} />
-	<meta name="twitter:image" content="{page.url.origin}/og-image.png" />
+	<meta name="twitter:image" content="{page.url.origin}/brand/twitter-card.png" />
+	<meta name="twitter:image:alt" content="{APP_NAME} — {APP_DESCRIPTION}" />
 </svelte:head>
 
 <NavigationProgress />

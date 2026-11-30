@@ -1,296 +1,232 @@
-/**
- * Regenerates every Kame Lends logo asset from `src/lib/brand-mark.ts`.
- *
- *   bun run brand:assets
- *
- * Rasterizes with the Playwright Chromium already used for e2e (no extra deps).
+/** Rebuild the approved identity with `bun run brand:assets`.
+ * One vector source; Chromium rasterizes without image-generation drift.
+ * Dashboard screenshots are maintained separately by pwa:capture-screenshots.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
-import {
-  BRAND_FRONT_FLIPPER_PATH,
-  BRAND_HEAD,
-  BRAND_MARK_VIEWBOX,
-  BRAND_MIRROR_TRANSFORM,
-  BRAND_REAR_FLIPPER_PATH,
-  BRAND_SHELL_PATH,
-  BRAND_TAIL_PATH,
-  brandPesoCutout,
-  brandScutes,
-  type BrandMarkDetail,
-} from "../../src/lib/brand-mark";
+import { BRAND_COLOR, BRAND_MARK_PATHS } from "../../src/lib/brand-mark";
 import { APP_DESCRIPTION, APP_NAME } from "../../src/lib/brand";
 
-const STATIC_DIR = join(import.meta.dir, "../../static");
-const BRAND_DIR = join(STATIC_DIR, "brand");
+const STATIC = join(import.meta.dir, "../../static");
+const BRAND = join(STATIC, "brand");
+const INK = "#272422";
+const CREAM = "#FAF8F5";
+const body = (fill: string) =>
+  `<g fill="${fill}">${BRAND_MARK_PATHS.map((d) => `<path d="${d}"/>`).join("")}</g>`;
+const svg = (content: string, width = 512, height = width) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${APP_NAME}">${content}</svg>\n`;
 
-/** Parcelio primary ramp — keep in sync with BrandIcon + layout.css. */
-const COLORS = {
-  light: "#FF9F55",
-  primary: "#FF7A1B",
-  deep: "#F4640E",
-  shadow: "#AD4907",
-  canvas: "#F6F7F9",
-  ink: "#1E1F23",
-};
-
-/** Mark group contents on the 100×100 grid. `id` keeps mask ids unique per SVG. */
-function markBody(id: string, fill: string, detail: BrandMarkDetail): string {
-  const { limbGap } = brandScutes(detail);
-  const peso = brandPesoCutout(detail);
-  const h = BRAND_HEAD;
-  return `<defs>
-  <mask id="${id}-limbs" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-    <rect width="100" height="100" fill="#fff"/>
-    <path d="${BRAND_SHELL_PATH}" fill="#000" stroke="#000" stroke-width="${limbGap}"/>
-  </mask>
-  <mask id="${id}-shell" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-    <rect width="100" height="100" fill="#fff"/>
-    <path d="${peso.stem}" fill="#000"/>
-    <path d="${peso.bowl}" fill="#000"/>
-    <path d="${peso.bar1}" fill="#000"/>
-    <path d="${peso.bar2}" fill="#000"/>
-  </mask>
-</defs>
-<g fill="${fill}">
-  <g mask="url(#${id}-limbs)">
-    <ellipse cx="${h.cx}" cy="${h.cy}" rx="${h.rx}" ry="${h.ry}"/>
-    <path d="${BRAND_FRONT_FLIPPER_PATH}"/>
-    <path d="${BRAND_FRONT_FLIPPER_PATH}" transform="${BRAND_MIRROR_TRANSFORM}"/>
-    <path d="${BRAND_REAR_FLIPPER_PATH}"/>
-    <path d="${BRAND_REAR_FLIPPER_PATH}" transform="${BRAND_MIRROR_TRANSFORM}"/>
-    <path d="${BRAND_TAIL_PATH}"/>
-  </g>
-  <path d="${BRAND_SHELL_PATH}" mask="url(#${id}-shell)"/>
-</g>`;
+function tile(fullBleed = false, maskable = false) {
+  // Maskable artwork fits within the central safe circle (radius 40% of canvas).
+  const scale = maskable ? 2.8 : 3.8;
+  const offset = (512 - 100 * scale) / 2;
+  return svg(
+    `<rect width="512" height="512" rx="${fullBleed ? 0 : 140}" fill="${BRAND_COLOR}"/><g transform="translate(${offset} ${offset}) scale(${scale})">${body("#FFFFFF")}</g>`,
+  );
 }
-
-type TileOptions = {
-  /** Corner radius on the 512 canvas; 0 = full-bleed (iOS / maskable apply their own mask). */
-  radius: number;
-  /** Mark scale on the 512 canvas (mark grid is 100 units). */
-  scale: number;
-  detail: BrandMarkDetail;
-  /** Glow, rim light, and drop shadow. Off for tiny favicons where they turn to mud. */
-  depth: boolean;
-};
-
-function tileSvg(id: string, o: TileOptions): string {
-  // Optical center of the mark sits at (50, 51) on its grid.
-  const tx = +(256 - 50 * o.scale).toFixed(2);
-  const ty = +(256 - 51 * o.scale).toFixed(2);
-  const shape = (extra = "") =>
-    o.radius > 0
-      ? `<rect width="512" height="512" rx="${o.radius}" ${extra}/>`
-      : `<rect width="512" height="512" ${extra}/>`;
-  const fg = o.depth ? `url(#${id}-fg)` : "#FFFFFF";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="${APP_NAME}">
-<defs>
-  <linearGradient id="${id}-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="${COLORS.light}"/>
-    <stop offset=".5" stop-color="${COLORS.primary}"/>
-    <stop offset="1" stop-color="${COLORS.deep}"/>
-  </linearGradient>${
-    o.depth
-      ? `
-  <radialGradient id="${id}-glow" cx="150" cy="90" r="360" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#fff" stop-opacity=".26"/>
-    <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-  </radialGradient>
-  <linearGradient id="${id}-fg" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="#FFFFFF"/>
-    <stop offset="1" stop-color="#FFF1E2"/>
-  </linearGradient>
-  <filter id="${id}-shadow" x="-20%" y="-20%" width="140%" height="150%">
-    <feDropShadow dx="0" dy="2.2" stdDeviation="2.2" flood-color="${COLORS.shadow}" flood-opacity=".32"/>
-  </filter>`
-      : ""
-  }
-</defs>
-${shape(`fill="url(#${id}-bg)"`)}${
-    o.depth
-      ? `
-${shape(`fill="url(#${id}-glow)"`)}${
-          o.radius > 0
-            ? `
-<rect x="2.5" y="2.5" width="507" height="507" rx="${o.radius - 2.5}" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="5"/>`
-            : ""
-        }`
-      : ""
-  }
-<g transform="translate(${tx} ${ty}) scale(${o.scale})"${o.depth ? ` filter="url(#${id}-shadow)"` : ""}>
-${markBody(id, fg, o.detail)}
-</g>
-</svg>
-`;
+function mark(fill: string) {
+  return svg(body(fill), 100);
 }
-
-/** Plain mark for light surfaces (docs, decks, partner material). */
-function markSvg(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${BRAND_MARK_VIEWBOX}" role="img" aria-label="${APP_NAME}">
-${markBody("km", COLORS.primary, "full")}
-</svg>
-`;
+function lockup(dark = false) {
+  return svg(
+    `${dark ? `<rect width="1000" height="220" rx="28" fill="${INK}"/>` : ""}<g transform="translate(20 20) scale(.3515625)">${tile().replace(/<\/?svg[^>]*>/g, "")}</g><text x="234" y="140" fill="${dark ? "#FFFFFF" : INK}" font-family="Arial,Helvetica,sans-serif" font-size="104" font-weight="600" letter-spacing="-4">${APP_NAME}</text>`,
+    1000,
+    220,
+  );
 }
-
-const ROUNDED = 115; // ≈22.5%, matches iOS/macOS icon rounding
-const ICON: TileOptions = {
-  radius: ROUNDED,
-  scale: 3.4,
-  detail: "full",
-  depth: true,
-};
-const FAVICON: TileOptions = {
-  radius: 112,
-  scale: 4.3,
-  detail: "compact",
-  depth: false,
-};
-const APPLE: TileOptions = { ...ICON, radius: 0 };
-const MASKABLE: TileOptions = { ...ICON, radius: 0, scale: 3.0 };
-
-function ogHtml(iconSvg: string, markOnly: string): string {
-  const icon = `data:image/svg+xml;utf8,${encodeURIComponent(iconSvg)}`;
-  const mark = `data:image/svg+xml;utf8,${encodeURIComponent(markOnly)}`;
-  const [primary, accent] = APP_NAME.split(" ");
-  return `<!doctype html><html><head>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&display=block" rel="stylesheet">
-<style>
-  html,body{margin:0;width:1200px;height:630px;overflow:hidden}
-  body{position:relative;background:${COLORS.canvas};font-family:Figtree,system-ui,sans-serif;color:${COLORS.ink}}
-  .glow{position:absolute;inset:0;background:
-    radial-gradient(640px 520px at 1040px 110px, rgba(251,159,68,.30), transparent 70%),
-    radial-gradient(520px 420px at 120px 640px, rgba(255,191,115,.22), transparent 70%)}
-  .watermark{position:absolute;right:-90px;top:50px;width:620px;opacity:.10;transform:rotate(-14deg)}
-  .content{position:absolute;left:96px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
-  .icon{width:148px;height:148px;filter:drop-shadow(0 18px 30px rgba(154,67,18,.28))}
-  h1{margin:44px 0 0;font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1}
-  h1 span{color:${COLORS.deep}}
-  p{margin:22px 0 0;font-size:34px;font-weight:500;color:rgba(42,29,18,.66);letter-spacing:-.01em;max-width:860px;line-height:1.25}
-  .rule{position:absolute;left:0;right:0;bottom:0;height:10px;background:linear-gradient(90deg,${COLORS.light},${COLORS.primary},${COLORS.deep})}
-</style></head><body>
-<div class="glow"></div>
-<img class="watermark" src="${mark}" alt="">
-<div class="content">
-  <img class="icon" src="${icon}" alt="">
-  <h1>${primary}${accent ? ` <span>${accent}</span>` : ""}</h1>
-  <p>${APP_DESCRIPTION}</p>
-</div>
-<div class="rule"></div>
-</body></html>`;
+function social(width: number, height: number, dark = false) {
+  const square = width === height;
+  return svg(
+    `<rect width="${width}" height="${height}" fill="${dark ? INK : CREAM}"/><g transform="translate(88 ${square ? 180 : 110}) scale(.3)">${tile().replace(/<\/?svg[^>]*>/g, "")}</g><text x="88" y="${square ? 520 : 370}" fill="${dark ? "#FFFFFF" : INK}" font-family="Arial,Helvetica,sans-serif" font-size="${square ? 110 : 104}" font-weight="600" letter-spacing="-4">${APP_NAME}</text><text x="92" y="${square ? 608 : 440}" fill="${dark ? "#D4D0CB" : "#655E57"}" font-family="Arial,Helvetica,sans-serif" font-size="32">Manage loans, investors,</text><text x="92" y="${square ? 654 : 486}" fill="${dark ? "#D4D0CB" : "#655E57"}" font-family="Arial,Helvetica,sans-serif" font-size="32">and cashflow in one place.</text><rect x="88" y="${height - 60}" width="100" height="8" rx="4" fill="${BRAND_COLOR}"/>`,
+    width,
+    height,
+  );
 }
-
-async function renderSvg(
-  page: Page,
-  svg: string,
-  size: number,
-): Promise<Buffer> {
-  await page.setViewportSize({ width: size, height: size });
-  const src = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+// Optional native renderer for hosts where Chromium cannot launch.
+// Supply an installed Sharp entry point; default remains the project's Playwright.
+const sharpModule = process.env.BRAND_SHARP_MODULE;
+type SharpPipeline = {
+  resize(width: number, height: number): SharpPipeline;
+  png(): SharpPipeline;
+  toBuffer(): Promise<Buffer>;
+};
+const nativeRender = sharpModule
+  ? ((await import(sharpModule)).default as (input: Buffer) => SharpPipeline)
+  : undefined;
+async function render(
+  page: Page | undefined,
+  source: string,
+  width: number,
+  height = width,
+) {
+  if (nativeRender)
+    return nativeRender(Buffer.from(source))
+      .resize(width, height)
+      .png()
+      .toBuffer();
+  if (!page) throw new Error("A Chromium page or native renderer is required");
+  await page.setViewportSize({ width, height });
   await page.setContent(
-    `<style>html,body{margin:0;background:transparent}img{display:block}</style><img src="${src}" width="${size}" height="${size}">`,
+    `<style>html,body{margin:0;background:transparent}img{display:block}</style><img src="data:image/svg+xml;utf8,${encodeURIComponent(source)}" width="${width}" height="${height}">`,
   );
   await page.locator("img").evaluate((img: HTMLImageElement) => img.decode());
   return page.screenshot({
     omitBackground: true,
-    clip: { x: 0, y: 0, width: size, height: size },
+    clip: { x: 0, y: 0, width, height },
   });
 }
-
-/** Packs PNG frames into a .ico container (PNG-in-ICO, supported by all current browsers). */
-function toIco(frames: { size: number; png: Buffer }[]): Buffer {
+function ico(frames: { size: number; png: Buffer }[]) {
   const header = Buffer.alloc(6 + frames.length * 16);
-  header.writeUInt16LE(0, 0);
   header.writeUInt16LE(1, 2);
   header.writeUInt16LE(frames.length, 4);
   let offset = header.length;
   frames.forEach(({ size, png }, i) => {
-    const e = 6 + i * 16;
-    header.writeUInt8(size >= 256 ? 0 : size, e);
-    header.writeUInt8(size >= 256 ? 0 : size, e + 1);
-    header.writeUInt8(0, e + 2);
-    header.writeUInt8(0, e + 3);
-    header.writeUInt16LE(1, e + 4);
-    header.writeUInt16LE(32, e + 6);
-    header.writeUInt32LE(png.length, e + 8);
-    header.writeUInt32LE(offset, e + 12);
+    const entry = 6 + i * 16;
+    header.writeUInt8(size === 256 ? 0 : size, entry);
+    header.writeUInt8(size === 256 ? 0 : size, entry + 1);
+    header.writeUInt16LE(1, entry + 4);
+    header.writeUInt16LE(32, entry + 6);
+    header.writeUInt32LE(png.length, entry + 8);
+    header.writeUInt32LE(offset, entry + 12);
     offset += png.length;
   });
-  return Buffer.concat([header, ...frames.map((f) => f.png)]);
+  return Buffer.concat([header, ...frames.map((frame) => frame.png)]);
 }
-
 async function main() {
-  await mkdir(BRAND_DIR, { recursive: true });
-
-  const iconSvg = tileSvg("ki", ICON);
-  const faviconSvg = tileSvg("kf", FAVICON);
-  const mark = markSvg();
-
-  await writeFile(join(STATIC_DIR, "favicon.svg"), faviconSvg);
-  await writeFile(join(BRAND_DIR, "kame-lends-icon.svg"), iconSvg);
-  await writeFile(join(BRAND_DIR, "kame-lends-mark.svg"), mark);
-
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 1 });
-
-  const shortcutSvg = tileSvg("ks", { ...ICON, scale: 3.2 });
-  const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="${APP_NAME}">
-<circle cx="36" cy="36" r="32" fill="#FFFFFF"/>
-<g transform="translate(11 10) scale(0.5)">
-${markBody("kb", COLORS.primary, "compact")}
-</g>
-</svg>`;
-
-  const pngs: [string, string, number][] = [
-    [join(STATIC_DIR, "icon-96.png"), iconSvg, 96],
-    [join(STATIC_DIR, "icon-192.png"), iconSvg, 192],
-    [join(STATIC_DIR, "icon-512.png"), iconSvg, 512],
-    [join(STATIC_DIR, "icon-maskable-512.png"), tileSvg("km", MASKABLE), 512],
-    [join(STATIC_DIR, "apple-touch-icon.png"), tileSvg("ka", APPLE), 180],
-    [join(STATIC_DIR, "notification-badge.png"), badgeSvg, 72],
-    [join(STATIC_DIR, "shortcut-dashboard.png"), shortcutSvg, 96],
-    [join(STATIC_DIR, "shortcut-loans.png"), shortcutSvg, 96],
-    [join(STATIC_DIR, "shortcut-new-loan.png"), shortcutSvg, 96],
-    [join(BRAND_DIR, "kame-lends-icon-1024.png"), iconSvg, 1024],
-  ];
-  for (const [path, svg, size] of pngs) {
-    await writeFile(path, await renderSvg(page, svg, size));
+  await mkdir(BRAND, { recursive: true });
+  const icon = tile();
+  const vectorFiles: Record<string, string> = {
+    "favicon.svg": icon,
+    "safari-pinned-tab.svg": mark("#000000"),
+    "brand/kame-lends-icon.svg": icon,
+    "brand/kame-lends-mark.svg": mark(BRAND_COLOR),
+    "brand/kame-lends-mark-dark.svg": mark(INK),
+    "brand/kame-lends-mark-white.svg": mark("#FFFFFF"),
+    "brand/kame-lends-lockup-light.svg": lockup(),
+    "brand/kame-lends-lockup-dark.svg": lockup(true),
+    "brand/kame-lends-social.svg": social(1200, 630),
+  };
+  for (const [name, source] of Object.entries(vectorFiles)) {
+    await writeFile(join(STATIC, name), source);
   }
-
-  const frames = [];
-  for (const size of [16, 32, 48]) {
-    frames.push({ size, png: await renderSvg(page, faviconSvg, size) });
+  const browser = nativeRender ? undefined : await chromium.launch();
+  try {
+    const page = await browser?.newPage({ deviceScaleFactor: 1 });
+    const pngs: [string, string, number, number?][] = [];
+    for (const size of [16, 32, 48])
+      pngs.push([`favicon-${size}x${size}.png`, icon, size]);
+    for (const size of [96, 192, 512])
+      pngs.push([`icon-${size}.png`, icon, size]);
+    for (const size of [192, 512])
+      pngs.push([`icon-maskable-${size}.png`, tile(true, true), size]);
+    const round = svg(
+      `<circle cx="256" cy="256" r="256" fill="${BRAND_COLOR}"/><g transform="translate(116 116) scale(2.8)">${body("#FFFFFF")}</g>`,
+    );
+    for (const size of [192, 512])
+      pngs.push([`brand/kame-lends-round-${size}.png`, round, size]);
+    pngs.push(["apple-touch-icon.png", tile(true), 180]);
+    for (const size of [120, 152, 167, 180])
+      pngs.push([`brand/apple-touch-icon-${size}.png`, tile(true), size]);
+    for (const size of [512, 1024, 2048])
+      pngs.push([`brand/kame-lends-icon-${size}.png`, icon, size]);
+    pngs.push(["brand/kame-lends-app-store-1024.png", tile(true), 1024]);
+    for (const [name, fill] of [
+      ["orange", BRAND_COLOR],
+      ["dark", INK],
+      ["white", "#FFFFFF"],
+    ]) {
+      pngs.push([`brand/kame-lends-mark-${name}-1024.png`, mark(fill), 1024]);
+    }
+    pngs.push(["brand/kame-lends-lockup-light.png", lockup(), 2000, 440]);
+    pngs.push(["brand/kame-lends-lockup-dark.png", lockup(true), 2000, 440]);
+    pngs.push(["og-image.png", social(1200, 630), 1200, 630]);
+    pngs.push(["brand/og-image-dark.png", social(1200, 630, true), 1200, 630]);
+    pngs.push(["brand/social-square.png", social(1200, 1200), 1200]);
+    pngs.push(["brand/twitter-card.png", social(1200, 600), 1200, 600]);
+    pngs.push(
+      ["mstile-144x144.png", tile(true, true), 144],
+      ["mstile-150x150.png", tile(true, true), 150],
+    );
+    pngs.push(["mstile-310x310.png", tile(true, true), 310]);
+    // Android notification badges must be a single opaque glyph on transparency.
+    pngs.push(["notification-badge.png", mark("#FFFFFF"), 72]);
+    for (const name of ["dashboard", "loans", "new-loan"])
+      pngs.push([`shortcut-${name}.png`, icon, 96]);
+    for (const [name, source, width, height] of pngs) {
+      await writeFile(
+        join(STATIC, name),
+        await render(page, source, width, height),
+      );
+    }
+    const frames = [];
+    for (const size of [16, 32, 48, 256])
+      frames.push({ size, png: await render(page, icon, size) });
+    await writeFile(join(STATIC, "favicon.ico"), ico(frames));
+    await writeFile(
+      join(STATIC, "browserconfig.xml"),
+      `<?xml version="1.0" encoding="utf-8"?><browserconfig><msapplication><tile><square150x150logo src="/mstile-150x150.png"/><square310x310logo src="/mstile-310x310.png"/><TileColor>${BRAND_COLOR}</TileColor></tile></msapplication></browserconfig>\n`,
+    );
+    // A deterministic review board of the actual exported vectors.
+    const mini = (
+      source: string,
+      x: number,
+      y: number,
+      width: number,
+      height = width,
+    ) =>
+      `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="0 0 ${
+        source
+          .match(/viewBox="([^"]+)"/)?.[1]
+          ?.split(" ")
+          .slice(2)
+          .join(" ") || "512 512"
+      }">${source.replace(/<\/?svg[^>]*>/g, "")}</svg>`;
+    const panels = [
+      ["Primary app icon", icon],
+      ["Horizontal lockup", lockup()],
+      ["Reversed standalone mark", mark("#FFFFFF")],
+      ["Browser favicon sizes", icon],
+      ["Android maskable safe area", tile(true, true)],
+      ["Social sharing preview", social(1200, 630)],
+    ];
+    const board = svg(
+      `<rect width="1440" height="1000" fill="${CREAM}"/><text x="56" y="80" font-family="Arial,sans-serif" font-size="36" fill="${INK}">Kame Lends / Final identity</text>${panels
+        .map(([label, source], i) => {
+          const x = 56 + (i % 3) * 448;
+          const y = 130 + Math.floor(i / 3) * 400;
+          const artwork =
+            i === 3
+              ? [16, 32, 48, 96]
+                  .map((size, j) =>
+                    mini(source, x + 24 + j * 82, y + 140 - size / 2, size),
+                  )
+                  .join("")
+              : mini(
+                  source,
+                  x + (i === 1 || i === 5 ? 24 : 90),
+                  y + 40,
+                  i === 1 || i === 5 ? 360 : 228,
+                  240,
+                );
+          return `<rect x="${x}" y="${y}" width="416" height="360" rx="24" fill="${i === 2 ? INK : "#FFFFFF"}"/>${artwork}<text x="${x + 28}" y="${y + 330}" font-family="Arial,sans-serif" font-size="18" fill="${i === 2 ? "#FFFFFF" : INK}">${label}</text>`;
+        })
+        .join("")}`,
+      1440,
+      1000,
+    );
+    await writeFile(join(BRAND, "brand-preview.svg"), board);
+    await writeFile(
+      join(BRAND, "brand-preview.png"),
+      await render(page, board, 1440, 1000),
+    );
+    await writeFile(
+      join(BRAND, "README.md"),
+      `# Kame Lends identity\n\nApproved Lend mark: two complementary rounded forms with a flowing diagonal gap, referencing lending and an abstract shell. Flat brand orange ${BRAND_COLOR}; charcoal ${INK}; cream ${CREAM}.\n\nRegenerate with \`bun run brand:assets\`. On restricted hosts, set \`BRAND_SHARP_MODULE\` to an installed Sharp module entry point for native SVG rendering. Geometry: \`src/lib/brand-mark.ts\`. Never independently redraw individual icon sizes.\n\n- Primary: kame-lends-icon.svg, 512/1024/2048 PNG.\n- Transparent standalone marks: orange, charcoal, and white SVG/1024 PNG. White artwork is invisible on a white background.\n- Lockups: light and dark SVG/2000×440 PNG; SVG wordmark text is editable and uses Arial/Helvetica/system sans-serif.\n- Browser: root favicon.svg, favicon.ico (16/32/48/256 frames), PNG 16/32/48, Safari pinned-tab SVG, Windows tiles + browserconfig.xml.\n- Apple: root apple-touch-icon.png (180), additional 120/152/167/180 PNG; app-store master 1024, opaque square. Let Apple apply the corner mask. Store master is artwork only, not a store submission.\n- Android/PWA: 96/192/512 any icons; full-bleed 192/512 maskable icons keep the mark within the central safe circle. White notification glyph on transparency.\n- Social: root og-image.png (1200×630), dark OG, Twitter 1200×600, square 1200×1200. Description: ${APP_DESCRIPTION}\n- brand-preview.png shows actual exported shapes and small-size/circle crops.\n\nKeep native install icons full-bleed and monochrome marks single-color. Actual PWA screenshots are captured separately with \`bun run pwa:capture-screenshots\`; this generator does not replace them.\n`,
+    );
+  } finally {
+    await browser?.close();
   }
-  await writeFile(join(STATIC_DIR, "favicon.ico"), toIco(frames));
-
-  await page.setViewportSize({ width: 1200, height: 630 });
-  await page.setContent(ogHtml(iconSvg, mark), { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready);
-  await writeFile(
-    join(STATIC_DIR, "og-image.png"),
-    await page.screenshot({ clip: { x: 0, y: 0, width: 1200, height: 630 } }),
-  );
-
-  const screenshotsDir = join(STATIC_DIR, "screenshots");
-  await mkdir(screenshotsDir, { recursive: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.setContent(ogHtml(iconSvg, mark), { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready);
-  await writeFile(
-    join(screenshotsDir, "narrow-dashboard.png"),
-    await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 844 } }),
-  );
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.setContent(ogHtml(iconSvg, mark), { waitUntil: "networkidle" });
-  await page.evaluate(() => document.fonts.ready);
-  await writeFile(
-    join(screenshotsDir, "wide-dashboard.png"),
-    await page.screenshot({ clip: { x: 0, y: 0, width: 1440, height: 900 } }),
-  );
-
-  await browser.close();
-  console.log("Brand assets written to static/ and static/brand/");
+  console.log("Approved Lend identity exported to static/ and static/brand/.");
 }
-
 await main();
