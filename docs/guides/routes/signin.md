@@ -5,7 +5,7 @@
 
 ## Behavior
 
-**Shared branding:** the approved abstract Lend mark (two complementary rounded forms) appears in the shared logo, with a flat orange tile or the mobile header’s glass treatment. Browser/install icons and social metadata use the same vector source; see `docs/PROJECT.md` → Brand / logo.
+**Shared branding:** the approved abstract Lend mark (two complementary rounded forms) appears in the shared logo on a flat orange tile, including the light mobile header. Browser/install icons and social metadata use the same vector source; see `docs/PROJECT.md` → Brand / logo.
 
 Google OAuth sign-in for workspace users. Signed-in visitors redirect to `callbackUrl` (default `/dashboard`).
 
