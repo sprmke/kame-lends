@@ -88,6 +88,19 @@ export const integrationJobStatusEnum = pgEnum("integration_job_status", [
   "done",
   "failed",
 ]);
+export const loanRequestStatusEnum = pgEnum("loan_request_status", [
+  "pending",
+  "accepted",
+  "approved",
+  "rejected",
+  "withdrawn",
+]);
+export const paymentSubmissionStatusEnum = pgEnum("payment_submission_status", [
+  "pending",
+  "confirmed",
+  "rejected",
+  "withdrawn",
+]);
 
 // Investors Table
 export const investors = pgTable(
@@ -695,6 +708,7 @@ export const userPushPreferences = pgTable("user_push_preferences", {
   notifyOverdue: boolean("notify_overdue").notNull().default(true),
   notifyActivity: boolean("notify_activity").notNull().default(true),
   notifySigning: boolean("notify_signing").notNull().default(true),
+  notifyReviewItems: boolean("notify_review_items").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -725,6 +739,7 @@ export const userEmailPreferences = pgTable("user_email_preferences", {
     .notNull()
     .default(3),
   includeAmounts: boolean("include_amounts").notNull().default(true),
+  notifyReviewItems: boolean("notify_review_items").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -890,6 +905,8 @@ export const receivedPayments = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     notes: text("notes"),
+    /** Set when this payment was confirmed from a borrower payment submission. FK in migration 0049. */
+    sourceSubmissionId: integer("source_submission_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     /** Soft delete (D-8). */
@@ -899,6 +916,9 @@ export const receivedPayments = pgTable(
     loanInvestorIdIdx: index("received_payments_loan_investor_id_idx").on(
       table.loanInvestorId,
     ),
+    sourceSubmissionIdIdx: index(
+      "received_payments_source_submission_id_idx",
+    ).on(table.sourceSubmissionId),
   }),
 );
 
@@ -1678,6 +1698,154 @@ export const aiMessages = pgTable(
       table.conversationId,
       table.createdAt,
     ),
+  }),
+);
+
+export type LoanRequestPayload = {
+  proposedInterestPeriods?: Array<{
+    dueDate: string;
+    interestRate: number;
+    interestType: "rate" | "fixed";
+  }>;
+  preferredInvestorIds?: number[];
+  witnessIds?: number[];
+  borrowerMessage?: string | null;
+};
+
+export const loanRequests = pgTable(
+  "loan_requests",
+  {
+    id: serial("id").primaryKey(),
+    workspaceOwnerUserId: text("workspace_owner_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    requesterUserId: text("requester_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    groupId: integer("group_id").references(() => loanGroups.id, {
+      onDelete: "set null",
+    }),
+    borrowerId: integer("borrower_id").references(() => borrowers.id, {
+      onDelete: "set null",
+    }),
+    status: loanRequestStatusEnum("status").notNull().default("pending"),
+    loanName: text("loan_name").notNull(),
+    type: loanTypeEnum("type").notNull(),
+    dueDate: timestamp("due_date").notNull(),
+    freeLotSqm: integer("free_lot_sqm"),
+    notes: text("notes"),
+    requestedAmount: decimal("requested_amount", {
+      precision: 15,
+      scale: 2,
+    }).notNull(),
+    proposedInterestType: interestTypeEnum("proposed_interest_type")
+      .notNull()
+      .default("rate"),
+    proposedInterestRate: decimal("proposed_interest_rate", {
+      precision: 15,
+      scale: 2,
+    })
+      .notNull()
+      .default("0"),
+    payload: jsonb("payload")
+      .$type<LoanRequestPayload>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    payloadVersion: integer("payload_version").notNull().default(1),
+    version: integer("version").notNull().default(1),
+    decidedByUserId: text("decided_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    acceptedAt: timestamp("accepted_at"),
+    decidedAt: timestamp("decided_at"),
+    fundsAcknowledgedAt: timestamp("funds_acknowledged_at"),
+    fundsDisputedAt: timestamp("funds_disputed_at"),
+    decisionReason: text("decision_reason"),
+    approvalChanges: jsonb("approval_changes").$type<Array<{
+      field: string;
+      from: unknown;
+      to: unknown;
+    }> | null>(),
+    approvedLoanId: integer("approved_loan_id")
+      .unique()
+      .references(() => loans.id, { onDelete: "set null" }),
+    submittedAt: timestamp("submitted_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    workspaceStatusIdx: index("loan_requests_workspace_status_idx").on(
+      table.workspaceOwnerUserId,
+      table.status,
+    ),
+    requesterStatusIdx: index("loan_requests_requester_status_idx").on(
+      table.requesterUserId,
+      table.status,
+    ),
+    groupStatusIdx: index("loan_requests_group_status_idx").on(
+      table.groupId,
+      table.status,
+    ),
+  }),
+);
+
+export const loanPaymentSubmissions = pgTable(
+  "loan_payment_submissions",
+  {
+    id: serial("id").primaryKey(),
+    loanId: integer("loan_id")
+      .notNull()
+      .references(() => loans.id, { onDelete: "cascade" }),
+    submittedByUserId: text("submitted_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    borrowerId: integer("borrower_id").references(() => borrowers.id, {
+      onDelete: "set null",
+    }),
+    status: paymentSubmissionStatusEnum("status").notNull().default("pending"),
+    amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+    paidDate: timestamp("paid_date").notNull(),
+    paidToPaymentMethodId: integer("paid_to_payment_method_id").references(
+      () => paymentMethods.id,
+      { onDelete: "set null" },
+    ),
+    paidToLabel: text("paid_to_label"),
+    referenceNumber: text("reference_number"),
+    purpose: text("purpose").notNull().default("next_due"),
+    interestPeriodId: integer("interest_period_id").references(
+      () => interestPeriods.id,
+      { onDelete: "set null" },
+    ),
+    notes: text("notes"),
+    receipts: jsonb("receipts")
+      .$type<PaymentReceipt[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    receiptExtractedData: jsonb(
+      "receipt_extracted_data",
+    ).$type<ReceiptExtractedData | null>(),
+    outstandingAtSubmit: decimal("outstanding_at_submit", {
+      precision: 15,
+      scale: 2,
+    }).notNull(),
+    version: integer("version").notNull().default(1),
+    decidedByUserId: text("decided_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    decidedAt: timestamp("decided_at"),
+    decisionReason: text("decision_reason"),
+    confirmedAmount: decimal("confirmed_amount", { precision: 15, scale: 2 }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    loanStatusIdx: index("loan_payment_submissions_loan_status_idx").on(
+      table.loanId,
+      table.status,
+    ),
+    submitterStatusIdx: index(
+      "loan_payment_submissions_submitter_status_idx",
+    ).on(table.submittedByUserId, table.status),
   }),
 );
 

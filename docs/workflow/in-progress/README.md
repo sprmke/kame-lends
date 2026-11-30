@@ -13,6 +13,7 @@ Plans with work started. Move to [`../for-testing/`](../for-testing/) when only 
 
 | Plan                                                                                 | Status      | Summary                                                                                         |
 | ------------------------------------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------------------------- |
+| [borrower-loan-requests.md](./borrower-loan-requests.md)                             | In progress | Borrower loan requests + payment submissions; lender review inbox                               |
 | [loan-templates.md](./loan-templates.md)                                             | In progress | Per-user loan templates in Settings, applied when creating a loan                               |
 | [parcelio-design-system-redesign.md](./parcelio-design-system-redesign.md)           | In progress | Parcelio tokens, shell, and page restyle across the app                                         |
 | [mobile-native-redesign.md](./mobile-native-redesign.md)                             | In progress | Native mobile shell: bottom tabs, bottom sheets, safe areas, list→detail on phone               |

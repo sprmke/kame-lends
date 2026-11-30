@@ -18,7 +18,9 @@ export interface MoneyAuditInput {
     | "received_payment"
     | "debt"
     | "debt_payment"
-    | "repair";
+    | "repair"
+    | "loan_request"
+    | "payment_submission";
   entityId?: number | null;
   loanId?: number | null;
   action:
@@ -30,7 +32,12 @@ export interface MoneyAuditInput {
     | "payment"
     | "revert"
     | "consolidate"
-    | "repair";
+    | "repair"
+    | "approve"
+    | "reject"
+    | "accept"
+    | "withdraw"
+    | "confirm";
   before?: unknown;
   after?: unknown;
   reason?: string | null;

@@ -1,0 +1,437 @@
+import { and, eq } from "drizzle-orm";
+import { db } from "$lib/server/db";
+import { loanInvestors, loanPaymentSubmissions } from "$lib/server/db/schema";
+import {
+  canTransitionPaymentSubmission,
+  nextPaymentSubmissionStatus,
+} from "$lib/loan-payment-submissions/state";
+import {
+  firstPaymentSubmissionError,
+  paymentSubmissionConfirmSchema,
+  paymentSubmissionRejectSchema,
+} from "$lib/schemas/payment-submission";
+import { centavosToPesos, toCentavos } from "$lib/money/centavos";
+import {
+  proposePaymentSplit,
+  paymentSplitSumsTo,
+  type ProposedPaymentSplitRow,
+} from "$lib/money/propose-payment-split";
+import type { PaymentSplitPurpose } from "$lib/money/propose-payment-split";
+import { toDateKey } from "$lib/dates/business-date";
+import { invalidateLoanData } from "$lib/server/cache-invalidation";
+import { enqueueJob } from "$lib/server/jobs/queue";
+import { loadLoanLedger } from "$lib/server/loan-ledger";
+import {
+  recalculateInterestPeriodStatusFromLinkedPayments,
+  syncLoanStatusFromInterestPeriods,
+} from "$lib/server/loan-interest-period-sync";
+import { insertReceivedPaymentRow } from "$lib/server/payments/record-received-payments";
+import { recordMoneyAudit } from "$lib/server/money-audit";
+import {
+  canConfirmPaymentSubmission,
+  canViewPaymentSubmission,
+} from "$lib/server/payment-submissions/access";
+import {
+  payableBalanceAfterPendingC,
+  serializeSubmission,
+} from "$lib/server/payment-submissions/helpers";
+
+function splitFromInput(
+  rows: Array<{
+    loanInvestorId: number;
+    interestPeriodId: number | null;
+    amount: number;
+  }>,
+): ProposedPaymentSplitRow[] {
+  return rows.map((row) => ({
+    loanInvestorId: row.loanInvestorId,
+    investorId: 0,
+    investorName: "",
+    interestPeriodId: row.interestPeriodId,
+    amountC: toCentavos(row.amount),
+  }));
+}
+
+async function enrichSplitNames(
+  loanId: number,
+  rows: ProposedPaymentSplitRow[],
+): Promise<ProposedPaymentSplitRow[]> {
+  const allocations = await db.query.loanInvestors.findMany({
+    where: eq(loanInvestors.loanId, loanId),
+    with: { investor: true },
+  });
+  const byId = new Map(allocations.map((row) => [row.id, row]));
+  return rows.map((row) => {
+    const allocation = byId.get(row.loanInvestorId);
+    return {
+      ...row,
+      investorId: allocation?.investorId ?? row.investorId,
+      investorName: allocation?.investor?.name?.trim() ?? row.investorName,
+    };
+  });
+}
+
+export async function proposeSplitForSubmission(
+  submissionId: number,
+  ownerUserId: string,
+  amountOverride?: number,
+): Promise<
+  | { ok: true; rows: ProposedPaymentSplitRow[]; amountC: number }
+  | { ok: false; status: number; error: string }
+> {
+  if (!(await canConfirmPaymentSubmission(submissionId, ownerUserId))) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+  const submission = await db.query.loanPaymentSubmissions.findFirst({
+    where: eq(loanPaymentSubmissions.id, submissionId),
+  });
+  if (!submission || submission.status !== "pending") {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+
+  const amountPesos =
+    amountOverride ?? Number.parseFloat(String(submission.amount));
+  if (!Number.isFinite(amountPesos) || amountPesos <= 0) {
+    return { ok: false, status: 400, error: "Invalid amount." };
+  }
+  const amountC = toCentavos(amountPesos);
+  const paidKey = toDateKey(submission.paidDate);
+  const ledger = await loadLoanLedger(submission.loanId, { today: paidKey });
+  if (!ledger) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+
+  const purpose = submission.purpose as PaymentSplitPurpose;
+  const rows = proposePaymentSplit(ledger, amountC, {
+    purpose,
+    interestPeriodId: submission.interestPeriodId,
+  });
+  const enriched = await enrichSplitNames(submission.loanId, rows);
+  return { ok: true, rows: enriched, amountC };
+}
+
+export async function confirmPaymentSubmission(input: {
+  submissionId: number;
+  ownerUserId: string;
+  body: unknown;
+}): Promise<
+  | { ok: true; submission: ReturnType<typeof serializeSubmission> }
+  | { ok: false; status: number; error: string }
+> {
+  if (
+    !(await canConfirmPaymentSubmission(input.submissionId, input.ownerUserId))
+  ) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+
+  const existing = await db.query.loanPaymentSubmissions.findFirst({
+    where: eq(loanPaymentSubmissions.id, input.submissionId),
+  });
+  if (!existing) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+  if (!canTransitionPaymentSubmission(existing.status, "confirm")) {
+    return {
+      ok: false,
+      status: 409,
+      error: "This submission is no longer pending.",
+    };
+  }
+
+  const parsed = paymentSubmissionConfirmSchema.safeParse(input.body);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: firstPaymentSubmissionError(parsed.error),
+    };
+  }
+  const data = parsed.data;
+  if (data.version !== existing.version) {
+    return {
+      ok: false,
+      status: 409,
+      error: "This submission changed, please review again.",
+    };
+  }
+
+  const confirmedPesos =
+    data.confirmedAmount ?? Number.parseFloat(String(existing.amount));
+  if (!Number.isFinite(confirmedPesos) || confirmedPesos <= 0) {
+    return { ok: false, status: 400, error: "Invalid amount." };
+  }
+  const confirmedC = toCentavos(confirmedPesos);
+
+  const paidKey = toDateKey(existing.paidDate);
+  const { balanceC } = await payableBalanceAfterPendingC(existing.loanId, {
+    paidDateKey: paidKey,
+    excludeSubmissionId: existing.id,
+  });
+  if (confirmedC > balanceC) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Amount exceeds ${centavosToPesos(balanceC).toFixed(2)} remaining.`,
+    };
+  }
+
+  const ledger = await loadLoanLedger(existing.loanId, { today: paidKey });
+  if (!ledger) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+
+  let splitRows: ProposedPaymentSplitRow[];
+  if (data.split?.length) {
+    splitRows = await enrichSplitNames(
+      existing.loanId,
+      splitFromInput(data.split),
+    );
+  } else {
+    splitRows = proposePaymentSplit(ledger, confirmedC, {
+      purpose: existing.purpose as PaymentSplitPurpose,
+      interestPeriodId: existing.interestPeriodId,
+    });
+    splitRows = await enrichSplitNames(existing.loanId, splitRows);
+  }
+
+  if (!paymentSplitSumsTo(splitRows, confirmedC)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Split amounts must equal the confirmed amount.",
+    };
+  }
+
+  const receiptPayload = {
+    receipts: existing.receipts,
+    receiptImageUrl: existing.receipts[0]?.imageUrl ?? null,
+    receiptExtractedData: existing.receiptExtractedData,
+  };
+
+  const periodIds = new Set<number>();
+
+  try {
+    await db.transaction(async (tx) => {
+      for (const row of splitRows) {
+        if (row.amountC <= 0) continue;
+        const allocation = await tx.query.loanInvestors.findFirst({
+          where: and(
+            eq(loanInvestors.id, row.loanInvestorId),
+            eq(loanInvestors.loanId, existing.loanId),
+          ),
+        });
+        if (!allocation) {
+          throw new Error("Invalid split row for this loan.");
+        }
+        await insertReceivedPaymentRow(tx, {
+          loanInvestorId: row.loanInvestorId,
+          interestPeriodId: row.interestPeriodId,
+          amountPesos: centavosToPesos(row.amountC),
+          receivedDate: existing.paidDate,
+          notes: existing.notes,
+          receipts: receiptPayload,
+          sourceSubmissionId: existing.id,
+        });
+        if (row.interestPeriodId != null) {
+          periodIds.add(row.interestPeriodId);
+        }
+      }
+
+      const nextStatus = nextPaymentSubmissionStatus(
+        existing.status,
+        "confirm",
+      );
+      if (!nextStatus) {
+        throw new Error("Cannot confirm.");
+      }
+
+      const updated = await tx
+        .update(loanPaymentSubmissions)
+        .set({
+          status: nextStatus,
+          decidedByUserId: input.ownerUserId,
+          decidedAt: new Date(),
+          confirmedAmount: String(confirmedPesos),
+          decisionReason: data.decisionNote,
+          version: existing.version + 1,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(loanPaymentSubmissions.id, existing.id),
+            eq(loanPaymentSubmissions.version, existing.version),
+            eq(loanPaymentSubmissions.status, "pending"),
+          ),
+        )
+        .returning();
+      if (updated.length === 0) {
+        throw new Error("CONFLICT");
+      }
+
+      await recordMoneyAudit(tx, {
+        actorUserId: input.ownerUserId,
+        entityType: "loan",
+        entityId: existing.loanId,
+        loanId: existing.loanId,
+        action: "payment",
+        after: {
+          submissionId: existing.id,
+          confirmedAmount: confirmedPesos,
+          paymentRows: splitRows.length,
+        },
+      });
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message === "CONFLICT") {
+      return {
+        ok: false,
+        status: 409,
+        error: "This submission changed, please review again.",
+      };
+    }
+    console.error("Confirm payment submission failed:", error);
+    return {
+      ok: false,
+      status: 400,
+      error: message || "Could not confirm this payment.",
+    };
+  }
+
+  for (const periodId of periodIds) {
+    await recalculateInterestPeriodStatusFromLinkedPayments(periodId);
+  }
+  await syncLoanStatusFromInterestPeriods(existing.loanId);
+  invalidateLoanData();
+
+  const refreshed = await db.query.loanPaymentSubmissions.findFirst({
+    where: eq(loanPaymentSubmissions.id, existing.id),
+  });
+  if (!refreshed) {
+    return { ok: false, status: 500, error: "Confirm failed." };
+  }
+
+  await enqueueJob({
+    kind: "payment_submission.notify",
+    payload: {
+      submissionId: existing.id,
+      event: "confirmed",
+      version: refreshed.version,
+      actorUserId: input.ownerUserId,
+      confirmedAmount: confirmedPesos,
+    },
+    dedupeKey: `payment_submission:${existing.id}:confirmed:${refreshed.version}`,
+  });
+
+  return { ok: true, submission: serializeSubmission(refreshed) };
+}
+
+export async function rejectPaymentSubmission(input: {
+  submissionId: number;
+  ownerUserId: string;
+  body: unknown;
+}): Promise<
+  | { ok: true; submission: ReturnType<typeof serializeSubmission> }
+  | { ok: false; status: number; error: string }
+> {
+  if (
+    !(await canConfirmPaymentSubmission(input.submissionId, input.ownerUserId))
+  ) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+
+  const existing = await db.query.loanPaymentSubmissions.findFirst({
+    where: eq(loanPaymentSubmissions.id, input.submissionId),
+  });
+  if (!existing) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+  if (!canTransitionPaymentSubmission(existing.status, "reject")) {
+    return {
+      ok: false,
+      status: 409,
+      error: "This submission is no longer pending.",
+    };
+  }
+
+  const parsed = paymentSubmissionRejectSchema.safeParse(input.body);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      status: 400,
+      error: firstPaymentSubmissionError(parsed.error),
+    };
+  }
+  const data = parsed.data;
+  if (data.version !== existing.version) {
+    return {
+      ok: false,
+      status: 409,
+      error: "This submission changed, please review again.",
+    };
+  }
+
+  const nextStatus = nextPaymentSubmissionStatus(existing.status, "reject");
+  if (!nextStatus) {
+    return { ok: false, status: 409, error: "Cannot reject." };
+  }
+
+  const updated = await db
+    .update(loanPaymentSubmissions)
+    .set({
+      status: nextStatus,
+      decidedByUserId: input.ownerUserId,
+      decidedAt: new Date(),
+      decisionReason: data.reason,
+      version: existing.version + 1,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(loanPaymentSubmissions.id, existing.id),
+        eq(loanPaymentSubmissions.version, existing.version),
+        eq(loanPaymentSubmissions.status, "pending"),
+      ),
+    )
+    .returning();
+  if (updated.length === 0) {
+    return {
+      ok: false,
+      status: 409,
+      error: "This submission changed, please review again.",
+    };
+  }
+
+  await enqueueJob({
+    kind: "payment_submission.notify",
+    payload: {
+      submissionId: existing.id,
+      event: "rejected",
+      version: updated[0].version,
+      actorUserId: input.ownerUserId,
+      reason: data.reason,
+    },
+    dedupeKey: `payment_submission:${existing.id}:rejected:${updated[0].version}`,
+  });
+
+  return { ok: true, submission: serializeSubmission(updated[0]) };
+}
+
+export async function getPaymentSubmissionForViewer(
+  submissionId: number,
+  userId: string,
+): Promise<
+  | { ok: true; submission: ReturnType<typeof serializeSubmission> }
+  | { ok: false; status: number; error: string }
+> {
+  if (!(await canViewPaymentSubmission(submissionId, userId))) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+  const row = await db.query.loanPaymentSubmissions.findFirst({
+    where: eq(loanPaymentSubmissions.id, submissionId),
+  });
+  if (!row) {
+    return { ok: false, status: 404, error: "Not found" };
+  }
+  return { ok: true, submission: serializeSubmission(row) };
+}

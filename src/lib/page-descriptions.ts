@@ -14,6 +14,7 @@ export const PAGE_DESCRIPTIONS = {
   transactions: "Money in and out across your lending activity.",
   transactionDetail: "Details for this transaction.",
   newTransaction: "Record money in or out.",
+  review: "Loan requests and borrower payments waiting for your decision.",
   loans: {
     loans: "Loans you operate and can edit.",
     investments: "Loans where you are an investor.",

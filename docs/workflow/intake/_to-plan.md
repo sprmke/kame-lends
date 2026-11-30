@@ -2,7 +2,7 @@
 title: "To plan"
 status: active
 tags: [planning]
-updated: 2026-11-24
+updated: 2026-11-30
 ---
 
 **Status legend:** ❌ cancelled / won't do · ✅ done · 🧪 for testing · 📋 planned (plan doc written) · 🚧 in progress · 🔵 pending / open
@@ -78,6 +78,14 @@ Accept bank statement / receipt PDFs in the receipt scanner (Gemini only; no Gro
 🔵 AI usage dashboard
 
 Settings card showing AI calls, cost and fallback rate from `ai_usage_events`.
+===
+
+🚧 Borrower self-service: loan requests and payments
+
+Borrowers add a loan themselves, with or without a group. It becomes a loan request, not a loan. Investors get an email and notification, then approve it with the transfer receipt (it becomes a normal loan) or reject it (the borrower is told and it is hidden unless you filter for rejected). Borrowers can include witnesses; the lender side has the final say. Borrowers also record their own payments with receipts; the lender confirms (partial keeps the loan open, full payoff completes it and tells every investor) or rejects. Adding loans and payments by hand stays.
+
+→ **Plan:** [`../in-progress/borrower-loan-requests.md`](../in-progress/borrower-loan-requests.md)
+
 ===
 
 📋 Production data repairs and release verification

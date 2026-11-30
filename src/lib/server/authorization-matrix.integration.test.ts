@@ -45,6 +45,11 @@ import {
 } from "../../routes/api/debt-received-payments/[id]/+server";
 import { GET as moneyHealth } from "../../routes/api/admin/money-health/+server";
 import { POST as e2eCleanup } from "../../routes/api/e2e/cleanup/+server";
+import { GET as getReviewCounts } from "../../routes/api/review/+server";
+import {
+  GET as listLoanRequests,
+  POST as createLoanRequest,
+} from "../../routes/api/loan-requests/+server";
 import { WORKSPACE_OWNER_EMAIL } from "$lib/server/workspace-owner";
 import {
   cleanupLoanFixture,
@@ -715,6 +720,30 @@ describe("authorization matrix: owner happy paths", () => {
       }),
     );
     expect(remove.status).toBe(200);
+  });
+});
+
+describe("authorization matrix: borrower self-service APIs", () => {
+  it("GET /api/review rejects anonymous with 401", async () => {
+    const response = await routeHandler(getReviewCounts)(sessionEvent(null));
+    expect(response.status).toBe(401);
+  });
+
+  it("POST /api/loan-requests rejects anonymous with 401", async () => {
+    const response = await routeHandler(createLoanRequest)(
+      sessionEvent(null, {
+        method: "POST",
+        body: { loanName: "Test", type: "Lot Title", dueDate: "2026-12-31" },
+      }),
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("GET /api/loan-requests allows signed-in users", async () => {
+    const response = await routeHandler(listLoanRequests)(
+      sessionEvent(actors.borrower),
+    );
+    expect(response.status).toBe(200);
   });
 });
 

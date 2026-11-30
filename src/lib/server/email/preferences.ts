@@ -21,6 +21,7 @@ export type ResolvedEmailPreferences = {
   notifyOverdue: boolean;
   overdueRepeatEveryDays: number;
   includeAmounts: boolean;
+  notifyReviewItems: boolean;
 };
 
 export function defaultEmailPreferences(
@@ -40,6 +41,7 @@ export function defaultEmailPreferences(
     notifyOverdue: true,
     overdueRepeatEveryDays: 3,
     includeAmounts: true,
+    notifyReviewItems: true,
   };
 }
 
@@ -62,6 +64,7 @@ export function resolveEmailPreferencesFromRow(
     notifyOverdue: row.notifyOverdue,
     overdueRepeatEveryDays: row.overdueRepeatEveryDays,
     includeAmounts: row.includeAmounts,
+    notifyReviewItems: row.notifyReviewItems,
   };
 }
 
@@ -197,6 +200,9 @@ export async function updateUserEmailPreferences(
   }
   if (patch.includeAmounts !== undefined) {
     values.includeAmounts = patch.includeAmounts;
+  }
+  if (patch.notifyReviewItems !== undefined) {
+    values.notifyReviewItems = patch.notifyReviewItems;
   }
 
   const updated = await db

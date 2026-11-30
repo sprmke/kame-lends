@@ -18,6 +18,7 @@
 		notifyOverdue: boolean;
 		notifyActivity: boolean;
 		notifySigning: boolean;
+		notifyReviewItems: boolean;
 	};
 
 	interface Props {
@@ -175,6 +176,17 @@
 					}}
 				/>
 				<Label for="notify-signing">Signing requests</Label>
+			</div>
+			<div class="flex items-center gap-2">
+				<Checkbox
+					id="notify-review-items"
+					disabled={busy || preferencesDisabled}
+					checked={prefs.notifyReviewItems}
+					onCheckedChange={(checked) => {
+						prefs.notifyReviewItems = checked === true;
+					}}
+				/>
+				<Label for="notify-review-items">Requests and payments</Label>
 			</div>
 		</div>
 

@@ -7,13 +7,17 @@ import {
   investors,
   loanContracts,
   loanInvestors,
+  loanPaymentSubmissions,
   loanSigningInvitations,
   loanWitnesses,
   loans,
   receivedPayments,
   witnesses,
 } from "$lib/server/db/schema";
-import { hasLoanViewAccess } from "$lib/server/access-control";
+import {
+  hasLoanAdminAccess,
+  hasLoanViewAccess,
+} from "$lib/server/access-control";
 
 export function uploadOwnerUserId(objectKey: string): string | null {
   const match = /^uploads\/([^/]+)\//.exec(objectKey);
@@ -188,7 +192,43 @@ export async function canReadStorageRef(
 
   if (await refOnOwnedCrmEntity(userId, ref)) return true;
 
+  if (await refOnPaymentSubmission(userId, ref)) return true;
+
   return refOnViewableLoan(userId, ref);
+}
+
+async function refOnPaymentSubmission(
+  userId: string,
+  ref: string,
+): Promise<boolean> {
+  const hits = await db
+    .select({
+      loanId: loanPaymentSubmissions.loanId,
+      receipts: loanPaymentSubmissions.receipts,
+      submittedByUserId: loanPaymentSubmissions.submittedByUserId,
+    })
+    .from(loanPaymentSubmissions)
+    .where(sql`${loanPaymentSubmissions.receipts}::text LIKE ${`%${ref}%`}`)
+    .limit(20);
+
+  for (const row of hits) {
+    if (!receiptsContainStorageRef(row, ref)) continue;
+    if (row.submittedByUserId === userId) return true;
+    if (await hasLoanAdminAccess(row.loanId, userId)) return true;
+    const investor = await db
+      .select({ id: loanInvestors.id })
+      .from(loanInvestors)
+      .innerJoin(investors, eq(investors.id, loanInvestors.investorId))
+      .where(
+        and(
+          eq(loanInvestors.loanId, row.loanId),
+          eq(investors.investorUserId, userId),
+        ),
+      )
+      .limit(1);
+    if (investor.length > 0) return true;
+  }
+  return false;
 }
 
 async function refOnOwnedCrmEntity(

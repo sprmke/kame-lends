@@ -66,7 +66,7 @@
 	import LoanBulkActionBar from '$lib/components/loans/LoanBulkActionBar.svelte';
 	import LoanSelectionSummaryModal from '$lib/components/loans/LoanSelectionSummaryModal.svelte';
 	import { LIST_FILTER_PANEL_TRIGGER_CLASS } from '$lib/list-filters';
-	import { SHOW_GROUPS_UI } from '$lib/feature-flags';
+	import { SHOW_GROUPS_UI, SHOW_LOAN_REQUESTS_UI } from '$lib/feature-flags';
 	import { createLoanListGroupScope } from '$lib/composables/use-loan-list-group-scope.svelte';
 	import { createListFilterUrlSync } from '$lib/composables/use-list-filter-url-sync.svelte';
 	import {
@@ -125,6 +125,24 @@
 		variant.showBulkActions && SHOW_GROUPS_UI && canManage
 	);
 	const emptyIcon = $derived(variant.emptyIcon);
+
+	let myPendingRequests = $state(0);
+
+	$effect(() => {
+		if (scope !== 'borrowed' || !SHOW_LOAN_REQUESTS_UI) return;
+		let active = true;
+		fetch('/api/loan-requests?role=requester&status=pending,accepted')
+			.then((r) => r.json())
+			.then((rows) => {
+				if (active && Array.isArray(rows)) myPendingRequests = rows.length;
+			})
+			.catch(() => {
+				myPendingRequests = 0;
+			});
+		return () => {
+			active = false;
+		};
+	});
 
 	let loans = $state<LoanWithInvestors[] | null>(
 		Array.isArray(data.loans) ? (data.loans as LoanWithInvestors[]) : null
@@ -768,6 +786,39 @@
 
 		{#if showScopeTabs && !variant.embedded}
 			<LoanScopeTabs />
+		{/if}
+
+		{#if scope === 'borrowed' && SHOW_LOAN_REQUESTS_UI}
+			<div class="surface-card flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+				<p class="text-sm text-muted-foreground">
+					{#if myPendingRequests > 0}
+						{myPendingRequests} pending request{myPendingRequests === 1 ? '' : 's'}
+					{:else}
+						No pending requests
+					{/if}
+				</p>
+				<div class="flex flex-wrap gap-2">
+					<Button href="/loans/new" variant="outline" class="min-h-11">
+						Request a loan
+					</Button>
+					{#if myPendingRequests > 0}
+						<Button
+							variant="secondary"
+							class="min-h-11"
+							onclick={async () => {
+								const rows = await fetch(
+									'/api/loan-requests?role=requester&status=pending,accepted'
+								).then((r) => r.json());
+								if (Array.isArray(rows) && rows[0]?.id) {
+									void goto(`/loans/requests/${rows[0].id}`);
+								}
+							}}
+						>
+							My requests
+						</Button>
+					{/if}
+				</div>
+			</div>
 		{/if}
 
 		{#if variant.showDateRange && isMobileShell.matches && (!variant.embedded || scope === 'group')}

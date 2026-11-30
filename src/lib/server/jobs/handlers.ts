@@ -155,3 +155,72 @@ async function handleEmailGroupLoanActivity(job: JobRow) {
 
 registerJobHandler("email.loan.activity", handleEmailLoanActivity);
 registerJobHandler("email.group.loanActivity", handleEmailGroupLoanActivity);
+
+async function handleLoanRequestNotify(job: JobRow) {
+  const payload = job.payload as {
+    requestId?: number;
+    event?: import("$lib/server/loan-requests/notify").LoanRequestNotifyEvent;
+    version?: number;
+    actorUserId?: string;
+  };
+  const requestId = Number(payload.requestId);
+  if (
+    !Number.isFinite(requestId) ||
+    !payload.event ||
+    payload.version == null ||
+    !payload.actorUserId
+  ) {
+    return;
+  }
+  const { sendLoanRequestNotification } =
+    await import("$lib/server/loan-requests/notify");
+  const result = await sendLoanRequestNotification({
+    requestId,
+    event: payload.event,
+    version: payload.version,
+    actorUserId: payload.actorUserId,
+  });
+  if (result.failed > 0) {
+    throw new Error(
+      `Loan request notify failed for ${result.failed} delivery(s): ${result.errors[0] ?? "unknown error"}`,
+    );
+  }
+}
+
+async function handlePaymentSubmissionNotify(job: JobRow) {
+  const payload = job.payload as {
+    submissionId?: number;
+    event?: import("$lib/server/payment-submissions/notify").PaymentSubmissionNotifyEvent;
+    version?: number;
+    actorUserId?: string;
+    confirmedAmount?: number;
+    reason?: string;
+  };
+  const submissionId = Number(payload.submissionId);
+  if (
+    !Number.isFinite(submissionId) ||
+    !payload.event ||
+    payload.version == null ||
+    !payload.actorUserId
+  ) {
+    return;
+  }
+  const { sendPaymentSubmissionNotification } =
+    await import("$lib/server/payment-submissions/notify");
+  const result = await sendPaymentSubmissionNotification({
+    submissionId,
+    event: payload.event,
+    version: payload.version,
+    actorUserId: payload.actorUserId,
+    confirmedAmount: payload.confirmedAmount,
+    reason: payload.reason,
+  });
+  if (result.failed > 0) {
+    throw new Error(
+      `Payment submission notify failed for ${result.failed} delivery(s): ${result.errors[0] ?? "unknown error"}`,
+    );
+  }
+}
+
+registerJobHandler("loan_request.notify", handleLoanRequestNotify);
+registerJobHandler("payment_submission.notify", handlePaymentSubmissionNotify);

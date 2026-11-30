@@ -40,6 +40,7 @@ export async function updateUserPushPreferences(
       | "notifyOverdue"
       | "notifyActivity"
       | "notifySigning"
+      | "notifyReviewItems"
     >
   >,
 ): Promise<UserPushPreferences> {
