@@ -55,6 +55,7 @@ export const emailPreferencesPatchSchema = z
       MAX_REPEAT_DAY,
     ).optional(),
     includeAmounts: z.boolean().optional(),
+    notifyReviewItems: z.boolean().optional(),
   })
   .strict();
 

@@ -35,10 +35,16 @@
 	interface Props {
 		user?: UserInfo | null;
 		navCapabilities?: NavCapabilities | null;
+		reviewBadgeCount?: number;
 		children: Snippet;
 	}
 
-	let { user = null, navCapabilities = null, children }: Props = $props();
+	let {
+		user = null,
+		navCapabilities = null,
+		reviewBadgeCount = 0,
+		children
+	}: Props = $props();
 
 	let isCollapsed = $state(false);
 	let moreOpen = $state(false);
@@ -47,7 +53,7 @@
 	const caps = $derived(navCapabilities ?? DEFAULT_NAV_CAPABILITIES);
 	const ai = useAiStatus();
 	const nav = $derived.by(() => {
-		const built = buildAppNav(caps);
+		const built = buildAppNav(caps, reviewBadgeCount);
 		if (ai.assistantChat) return built;
 		const keep = (item: { id: string }) => item.id !== 'assistant';
 		return {
@@ -187,6 +193,7 @@
 							title={isCollapsed ? item.title : undefined}
 							class={cn(
 								'group relative flex items-center rounded-2xl py-2 text-sm font-medium transition-[background-color,color,box-shadow] duration-200',
+								item.badgeCount ? 'relative' : '',
 								isNavActive(pathname, item.href)
 									? 'nav-item-active font-semibold'
 									: 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -203,7 +210,24 @@
 							>
 								<item.icon class="h-[18px] w-[18px]" />
 							</div>
-							{#if !isCollapsed}<span class="truncate font-medium">{item.title}</span>{/if}
+							{#if !isCollapsed}
+								<span class="truncate font-medium">{item.title}</span>
+								{#if item.badgeCount != null && item.badgeCount > 0}
+									<span
+										class="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground"
+										aria-label="{item.badgeCount} pending"
+									>
+										{item.badgeCount > 99 ? '99+' : item.badgeCount}
+									</span>
+								{/if}
+							{:else if item.badgeCount != null && item.badgeCount > 0}
+								<span
+									class="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-0.5 text-[9px] font-bold text-primary-foreground"
+									aria-hidden="true"
+								>
+									{item.badgeCount > 9 ? '9+' : item.badgeCount}
+								</span>
+							{/if}
 						</a>
 					{/each}
 				</div>

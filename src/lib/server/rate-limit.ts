@@ -52,6 +52,8 @@ const HIGH_COST_PREFIXES = [
   "/api/storage/upload",
   "/api/push/test",
   "/api/email/test",
+  "/api/loan-requests",
+  "/api/payment-submissions",
 ] as const;
 
 export function isRateLimitedApiPath(pathname: string): boolean {

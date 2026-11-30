@@ -100,6 +100,13 @@
 											<item.icon strokeWidth={1.9} />
 										</span>
 										<span class="min-w-0 flex-1 truncate">{item.title}</span>
+										{#if item.badgeCount != null && item.badgeCount > 0}
+											<span
+												class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground"
+											>
+												{item.badgeCount > 99 ? '99+' : item.badgeCount}
+											</span>
+										{/if}
 										<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
 									</a>
 								{/each}

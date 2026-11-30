@@ -13,6 +13,7 @@ import { parseJsonBody, updateGroupBodySchema } from "$lib/group-validation";
 import { enqueueJob } from "$lib/server/jobs/queue";
 import { scheduleDrain } from "$lib/server/jobs/after-response";
 import { parseIdParam } from "$lib/server/route-params";
+import { withdrawRequestsForDeletedGroup } from "$lib/server/loan-requests/mutations";
 
 export const GET: RequestHandler = async (event) => {
   const { params } = event;
@@ -189,6 +190,11 @@ export const DELETE: RequestHandler = async (event) => {
       where: eq(groupCalendars.groupId, groupId),
     });
     const calendarId = calendar?.googleCalendarId ?? null;
+
+    await withdrawRequestsForDeletedGroup({
+      groupId,
+      actorUserId: session.user.id,
+    });
 
     await db.delete(loanGroups).where(eq(loanGroups.id, groupId));
 

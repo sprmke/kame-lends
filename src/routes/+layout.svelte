@@ -159,7 +159,11 @@
 <NavigationProgress />
 
 <PwaProvider userId={data.session?.user?.id ?? null}>
-	<Nav user={data.session?.user} navCapabilities={data.navCapabilities}>
+	<Nav
+		user={data.session?.user}
+		navCapabilities={data.navCapabilities}
+		reviewBadgeCount={data.reviewBadgeCount ?? 0}
+	>
 		<PriceVisibilityShell>
 			{#if showDashboardSkeleton}
 				<div class="dashboard-page">

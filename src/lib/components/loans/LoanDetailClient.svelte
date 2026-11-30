@@ -20,7 +20,8 @@
 	import { formatText } from '$lib/format';
 	import type { Borrower, Investor, LoanWithInvestors, PaymentMethod } from '$lib/types';
 	import { EMPTY_LOAN_ACCESS, type LoanAccessContext } from '$lib/loan-access';
-	import { SHOW_GROUPS_UI } from '$lib/feature-flags';
+	import { SHOW_BORROWER_PAYMENTS_UI, SHOW_GROUPS_UI } from '$lib/feature-flags';
+	import IPaidSheet from '$lib/components/payment-submissions/IPaidSheet.svelte';
 
 	interface Props {
 		loan: LoanWithInvestors;
@@ -57,6 +58,7 @@
 	let editSubmitBlocked = $state(false);
 	let editSubmitError = $state<string | null>(null);
 	let groupPickerOpen = $state(false);
+	let showIPaid = $state(false);
 	const mobile = createIsMobileOverlay(
 		typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false
 	);
@@ -75,6 +77,10 @@
 	const isOverdue = $derived(loan.status === 'Overdue');
 	const isPartiallyFunded = $derived(loan.status === 'Partially Funded');
 	const showManageGroups = $derived(SHOW_GROUPS_UI && access.canAdminEdit);
+	const isBorrowerOnLoan = $derived(access.memberships.includes('borrower'));
+	const showIPaidAction = $derived(
+		SHOW_BORROWER_PAYMENTS_UI && isBorrowerOnLoan && !access.canAdminEdit
+	);
 
 	function handlePayBalance() {
 		document
@@ -199,6 +205,8 @@
 				access.canAdminEdit ? () => (quickPaymentKind = 'received') : undefined
 			}
 			signContractHref={canSignContract ? `/loans/${loan.id}/sign` : undefined}
+			onIPaid={showIPaidAction ? () => (showIPaid = true) : undefined}
+			showIPaid={showIPaidAction}
 		/>
 
 		<LoanDetailContent
@@ -289,6 +297,13 @@
 	{borrowers}
 	{investors}
 	onSaved={handleRefresh}
+/>
+
+<IPaidSheet
+	open={showIPaid}
+	onOpenChange={(open) => (showIPaid = open)}
+	loanId={loan.id}
+	onSuccess={handleRefresh}
 />
 
 {#if canShowMyCommissionCard(access)}

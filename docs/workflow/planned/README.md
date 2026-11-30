@@ -2,7 +2,7 @@
 title: "Planned work"
 status: active
 tags: [workflow, planned]
-updated: 2026-11-16
+updated: 2026-12-01
 stage: planned
 kind: reference
 ---

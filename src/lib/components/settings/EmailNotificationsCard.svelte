@@ -21,6 +21,7 @@
 		notifyOverdue: boolean;
 		overdueRepeatEveryDays: number;
 		includeAmounts: boolean;
+		notifyReviewItems: boolean;
 	};
 
 	interface Props {
@@ -118,6 +119,13 @@
 			<div class="flex items-center gap-2">
 				<Checkbox id="email-activity" bind:checked={prefs.notifyActivity} />
 				<Label for="email-activity">Loan and payment updates</Label>
+			</div>
+			<div class="flex items-center gap-2">
+				<Checkbox
+					id="email-review-items"
+					bind:checked={prefs.notifyReviewItems}
+				/>
+				<Label for="email-review-items">Requests and payments</Label>
 			</div>
 			<div class="flex items-center gap-2">
 				<Checkbox

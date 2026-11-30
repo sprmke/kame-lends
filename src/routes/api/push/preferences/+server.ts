@@ -41,6 +41,10 @@ export const PUT: RequestHandler = async (event) => {
         : undefined,
     notifySigning:
       typeof body.notifySigning === "boolean" ? body.notifySigning : undefined,
+    notifyReviewItems:
+      typeof body.notifyReviewItems === "boolean"
+        ? body.notifyReviewItems
+        : undefined,
   });
 
   return json(updated);

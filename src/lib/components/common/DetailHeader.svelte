@@ -38,6 +38,8 @@
 		showPriceToggle?: boolean;
 		onAddPayment?: () => void;
 		onAddReceivedPayment?: () => void;
+		showIPaid?: boolean;
+		onIPaid?: () => void;
 		signContractHref?: string;
 	}
 
@@ -69,6 +71,8 @@
 		showPriceToggle = true,
 		onAddPayment,
 		onAddReceivedPayment,
+		showIPaid = false,
+		onIPaid,
 		signContractHref
 	}: Props = $props();
 
@@ -154,6 +158,11 @@
 <div class="lg:hidden">
 	<PageBackHeader {title} {description} {backLabel} {onBack}>
 		{#snippet actions()}
+			{#if showIPaid && onIPaid}
+				<Button type="button" size="sm" class="min-h-11 w-full" onclick={onIPaid}>
+					I paid
+				</Button>
+			{/if}
 			{#if signContractHref}
 				<Button href={signContractHref} size="sm" class="w-full">
 					Sign contract
@@ -172,8 +181,11 @@
 		{/snippet}
 	</PageBackHeader>
 
-	{#if (actionItems.length > 0 && !isMobileShell.matches) || signContractHref}
+	{#if (actionItems.length > 0 && !isMobileShell.matches) || signContractHref || (showIPaid && onIPaid)}
 		<div class="flex shrink-0 items-center justify-end gap-2 pt-1">
+			{#if showIPaid && onIPaid}
+				<Button type="button" size="sm" class="min-h-11" onclick={onIPaid}>I paid</Button>
+			{/if}
 			{#if signContractHref}
 				<Button href={signContractHref} variant="outline" size="sm">Sign contract</Button>
 			{/if}

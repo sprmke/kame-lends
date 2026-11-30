@@ -18,6 +18,8 @@ import {
   loanGroups,
   loanTemplates,
   paymentMethods,
+  loanRequests,
+  loanPaymentSubmissions,
 } from "$lib/server/db/schema";
 import {
   leanLoanInvestorNestUnderInvestor,
@@ -51,6 +53,8 @@ export interface BackupData {
     groups: unknown[];
     paymentMethods: unknown[];
     loanTemplates: unknown[];
+    loanRequests: unknown[];
+    loanPaymentSubmissions: unknown[];
   };
   summary: {
     totalInvestors: number;
@@ -64,6 +68,8 @@ export interface BackupData {
     totalLoanInvestors: number;
     totalInterestPeriods: number;
     totalReceivedPayments: number;
+    totalLoanRequests: number;
+    totalLoanPaymentSubmissions: number;
   };
 }
 
@@ -89,6 +95,8 @@ export async function fetchBackupDataForUser(options: {
     ownedGroups,
     ownedPaymentMethods,
     ownedLoanTemplates,
+    ownedLoanRequests,
+    ownedLoanPaymentSubmissions,
   ] = await Promise.all([
     db.query.loans.findMany({
       where: eq(loans.userId, userId),
@@ -135,6 +143,12 @@ export async function fetchBackupDataForUser(options: {
     }),
     db.query.loanTemplates.findMany({
       where: eq(loanTemplates.userId, userId),
+    }),
+    db.query.loanRequests.findMany({
+      where: eq(loanRequests.workspaceOwnerUserId, userId),
+    }),
+    db.query.loanPaymentSubmissions.findMany({
+      where: eq(loanPaymentSubmissions.submittedByUserId, userId),
     }),
   ]);
 
@@ -274,6 +288,8 @@ export async function fetchBackupDataForUser(options: {
       groups: ownedGroups,
       paymentMethods: ownedPaymentMethods,
       loanTemplates: ownedLoanTemplates,
+      loanRequests: ownedLoanRequests,
+      loanPaymentSubmissions: ownedLoanPaymentSubmissions,
     },
     summary: {
       totalInvestors: allInvestors.length,
@@ -287,6 +303,8 @@ export async function fetchBackupDataForUser(options: {
       totalLoanInvestors,
       totalInterestPeriods,
       totalReceivedPayments,
+      totalLoanRequests: ownedLoanRequests.length,
+      totalLoanPaymentSubmissions: ownedLoanPaymentSubmissions.length,
     },
   };
 }

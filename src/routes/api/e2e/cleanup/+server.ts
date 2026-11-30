@@ -7,6 +7,8 @@ import {
   borrowers,
   integrationJobs,
   investors,
+  loanPaymentSubmissions,
+  loanRequests,
   loanSigningInvitations,
   loanWitnesses,
   loans,
@@ -91,6 +93,15 @@ export const POST: RequestHandler = async ({ request }) => {
     await db
       .delete(integrationJobs)
       .where(inArray(sql`${integrationJobs.payload}->>'userId'`, userIds));
+    await db
+      .delete(loanPaymentSubmissions)
+      .where(inArray(loanPaymentSubmissions.submittedByUserId, userIds));
+    await db
+      .delete(loanRequests)
+      .where(inArray(loanRequests.requesterUserId, userIds));
+    await db
+      .delete(loanRequests)
+      .where(inArray(loanRequests.workspaceOwnerUserId, userIds));
   }
 
   const witnessRows = await db

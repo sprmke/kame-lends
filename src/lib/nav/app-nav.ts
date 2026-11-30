@@ -9,8 +9,13 @@ import {
   UserCheck,
   Folders,
   Sparkles,
+  ClipboardCheck,
 } from "lucide-svelte";
-import { SHOW_TRANSACTIONS_UI } from "$lib/feature-flags";
+import {
+  SHOW_BORROWER_PAYMENTS_UI,
+  SHOW_LOAN_REQUESTS_UI,
+  SHOW_TRANSACTIONS_UI,
+} from "$lib/feature-flags";
 
 export interface NavCapabilities {
   /** User owns loan/CRM/debt rows (Settings maintenance, account Owner role). */
@@ -20,6 +25,8 @@ export interface NavCapabilities {
   hasWitnessed: boolean;
   /** True when Groups is in the nav (layout sets this for any signed-in user when SHOW_GROUPS_UI is on). */
   hasGroups: boolean;
+  /** Review inbox (loan requests + payment submissions) when feature flags are on. */
+  hasReviewInbox: boolean;
 }
 
 /** Lucide Svelte 5 icon constructors share one shape; `typeof Home` is the practical alias. */
@@ -30,6 +37,8 @@ export interface AppNavItem {
   title: string;
   href: string;
   icon: AppNavIcon;
+  /** Pending review count for nav badge (To review). */
+  badgeCount?: number;
 }
 
 export interface AppNavGroup {
@@ -46,6 +55,7 @@ export const DEFAULT_NAV_CAPABILITIES: NavCapabilities = {
   hasBorrowed: false,
   hasWitnessed: false,
   hasGroups: false,
+  hasReviewInbox: false,
 };
 
 const DASHBOARD_ITEM: AppNavItem = {
@@ -78,6 +88,13 @@ function settingsItem(): AppNavItem {
     icon: Settings,
   };
 }
+
+const REVIEW_ITEM: AppNavItem = {
+  id: "review",
+  title: "To review",
+  href: "/review",
+  icon: ClipboardCheck,
+};
 
 /** Conversational assistant (`/assistant`). Hidden when AI is off. */
 export const ASSISTANT_ITEM: AppNavItem = {
@@ -134,13 +151,31 @@ export function flattenNavItems(groups: AppNavGroup[]): AppNavItem[] {
   return groups.flatMap((group) => group.items);
 }
 
+function reviewNavEnabled(caps: NavCapabilities): boolean {
+  return (
+    caps.hasReviewInbox && (SHOW_LOAN_REQUESTS_UI || SHOW_BORROWER_PAYMENTS_UI)
+  );
+}
+
+function withReviewBadge(
+  item: AppNavItem,
+  reviewBadgeCount: number,
+): AppNavItem {
+  if (item.id !== "review" || reviewBadgeCount <= 0) return item;
+  return { ...item, badgeCount: reviewBadgeCount };
+}
+
 /** Same sidebar for every signed-in user; `hasGroups` only toggles Groups link. */
 export function buildSidebarGroups(
   caps: NavCapabilities = DEFAULT_NAV_CAPABILITIES,
+  reviewBadgeCount = 0,
 ): AppNavGroup[] {
   const overviewItems: AppNavItem[] = [DASHBOARD_ITEM];
   if (caps.hasGroups) overviewItems.push(GROUPS_ITEM);
   overviewItems.push(LOANS_ITEM);
+  if (reviewNavEnabled(caps)) {
+    overviewItems.push(withReviewBadge(REVIEW_ITEM, reviewBadgeCount));
+  }
 
   const groups: AppNavGroup[] = [{ id: "overview", items: overviewItems }];
 
@@ -161,6 +196,7 @@ export function buildSidebarGroups(
 
 export function buildDestinationItems(
   caps: NavCapabilities = DEFAULT_NAV_CAPABILITIES,
+  reviewBadgeCount = 0,
 ): AppNavItem[] {
   const items: AppNavItem[] = [DASHBOARD_ITEM];
 
@@ -169,6 +205,9 @@ export function buildDestinationItems(
   }
 
   items.push(LOANS_ITEM);
+  if (reviewNavEnabled(caps)) {
+    items.push(withReviewBadge(REVIEW_ITEM, reviewBadgeCount));
+  }
   items.push(...buildPeopleItems());
   items.push(BANK_LOANS_ITEM);
   items.push(ASSISTANT_ITEM);
@@ -188,14 +227,17 @@ export function buildMobilePrimaryTabs(
   return tabs;
 }
 
-export function buildAppNav(caps: NavCapabilities = DEFAULT_NAV_CAPABILITIES): {
+export function buildAppNav(
+  caps: NavCapabilities = DEFAULT_NAV_CAPABILITIES,
+  reviewBadgeCount = 0,
+): {
   primaryTabs: AppNavItem[];
   moreNavItems: AppNavItem[];
   sidebarItems: AppNavItem[];
   sidebarGroups: AppNavGroup[];
 } {
-  const destinations = buildDestinationItems(caps);
-  const sidebarGroups = buildSidebarGroups(caps);
+  const destinations = buildDestinationItems(caps, reviewBadgeCount);
+  const sidebarGroups = buildSidebarGroups(caps, reviewBadgeCount);
   const sidebarItems = [...destinations, settingsItem()];
   const primaryTabs = buildMobilePrimaryTabs(caps);
   const moreNavItems = sidebarItems;
@@ -271,6 +313,8 @@ export function resolveMobilePageTitle(pathname: string): string {
   if (pathname.startsWith("/witnessed")) return "Loans";
   if (pathname.startsWith("/settings")) return "Settings";
   if (pathname.startsWith("/dashboard")) return "Dashboard";
+  if (pathname.startsWith("/review")) return "To review";
+  if (pathname.startsWith("/loans/requests")) return "Request";
   return "Kame Lends";
 }
 
@@ -283,6 +327,8 @@ export function isDetailRoute(pathname: string): boolean {
     /^\/borrowers\/[^/]+/.test(pathname) ||
     /^\/witnesses\/[^/]+/.test(pathname) ||
     /^\/transactions\/[^/]+/.test(pathname) ||
-    pathname.endsWith("/new")
+    pathname.endsWith("/new") ||
+    /^\/loans\/requests\/[^/]+/.test(pathname) ||
+    pathname.startsWith("/review")
   );
 }
