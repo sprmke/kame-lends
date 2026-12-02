@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  loanRequestApproveSchema,
   loanRequestRejectSchema,
   loanRequestWriteSchema,
 } from "./loan-request";
@@ -84,5 +85,38 @@ describe("loan request reject schema", () => {
       loanRequestRejectSchema.safeParse({ reason: "Not eligible", version: 2 })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("loan request approve schema", () => {
+  it("requires at least one investor and a version", () => {
+    expect(
+      loanRequestApproveSchema.safeParse({
+        version: 1,
+        investorData: [],
+      }).success,
+    ).toBe(false);
+
+    const parsed = loanRequestApproveSchema.safeParse({
+      version: 2,
+      investorData: [
+        {
+          investorId: 9,
+          amount: 50000,
+          interestRate: 3,
+          interestType: "rate",
+          sentDate: "2026-01-15",
+          hasMultipleInterest: true,
+          interestPeriods: [
+            {
+              dueDate: "2026-06-30",
+              interestRate: 3,
+              interestType: "rate",
+            },
+          ],
+        },
+      ],
+    });
+    expect(parsed.success).toBe(true);
   });
 });

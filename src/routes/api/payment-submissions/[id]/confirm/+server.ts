@@ -72,7 +72,9 @@ export const POST: RequestHandler = async (event) => {
     const result = await confirmPaymentSubmission({
       submissionId,
       ownerUserId: session.user.id,
+      actorEmail: session.user.email,
       body,
+      event,
     });
     if (!result.ok) {
       if (idempotencyKey) {

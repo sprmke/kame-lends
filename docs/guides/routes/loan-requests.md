@@ -12,6 +12,7 @@ Borrower-submitted loan drafts awaiting owner or group manager approval.
 
 - **To review:** `/review` tab **Loan requests**.
 - **Detail actions:** Approve (creates loan), Accept (money not sent yet), Reject with reason.
+- **Approve dialog** collects investor, amount, sent date, and optional receipt. Proposed interest (rate and periods) comes from the request; the server also fills those fields and rejects investors or witnesses outside the workspace.
 
 ## APIs
 

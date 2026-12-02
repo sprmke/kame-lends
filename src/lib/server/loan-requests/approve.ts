@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
 import { db } from "$lib/server/db";
 import { loanRequests, loanWitnesses } from "$lib/server/db/schema";
+import { applyProposedInterestToInvestors } from "$lib/loan-requests/apply-proposed-interest";
 import { canTransition } from "$lib/loan-requests/state";
 import {
   firstLoanRequestError,
@@ -9,11 +10,15 @@ import {
   type LoanRequestApprove,
 } from "$lib/schemas/loan-request";
 import { hasLoanRequestDecideAccess } from "$lib/server/loan-requests/access";
-import { resolveBorrowerContact } from "$lib/server/loan-requests/contacts";
+import {
+  resolveBorrowerContact,
+  resolveWitnessContacts,
+} from "$lib/server/loan-requests/contacts";
 import {
   insertLoanRows,
   runLoanCreatedSideEffects,
 } from "$lib/server/loans/create-loan";
+import { validateLoanCrmOwnership } from "$lib/server/loan-crm-ownership";
 import { recordMoneyAudit } from "$lib/server/money-audit";
 import { invalidateLoanData } from "$lib/server/cache-invalidation";
 import { loanWriteSchema } from "$lib/schemas/loan";
@@ -121,9 +126,49 @@ export async function approveLoanRequest(input: {
     edits?.freeLotSqm !== undefined ? edits.freeLotSqm : existing.freeLotSqm;
   const notes = edits?.notes !== undefined ? edits.notes : existing.notes;
   const payload = existing.payload ?? {};
-  const witnessIds =
+  const rawWitnessIds =
     edits?.witnessIds ??
     (Array.isArray(payload.witnessIds) ? payload.witnessIds : []);
+  const witnessIds = await resolveWitnessContacts({
+    workspaceOwnerUserId: existing.workspaceOwnerUserId,
+    witnessIds: rawWitnessIds.filter(
+      (id): id is number => typeof id === "number" && id > 0,
+    ),
+  });
+
+  const proposedPeriods = Array.isArray(payload.proposedInterestPeriods)
+    ? payload.proposedInterestPeriods.map((period) => ({
+        dueDate: period.dueDate,
+        interestRate: Number(period.interestRate),
+        interestType: (period.interestType ?? existing.proposedInterestType) as
+          "rate" | "fixed",
+      }))
+    : [];
+
+  const investorData = applyProposedInterestToInvestors({
+    investorData: parsed.data.investorData,
+    proposedInterestRate: Number(
+      edits?.proposedInterestRate ?? existing.proposedInterestRate,
+    ),
+    proposedInterestType: (edits?.proposedInterestType ??
+      existing.proposedInterestType) as "rate" | "fixed",
+    proposedInterestPeriods: proposedPeriods,
+  });
+
+  const crmCheck = await validateLoanCrmOwnership(
+    existing.workspaceOwnerUserId,
+    {
+      borrowerId: borrower.borrowerId,
+      investorIds: investorData.map((row) => row.investorId),
+    },
+  );
+  if (!crmCheck.ok) {
+    return {
+      ok: false,
+      status: crmCheck.status,
+      error: crmCheck.message,
+    };
+  }
 
   const writeBody = {
     loanData: {
@@ -134,7 +179,7 @@ export async function approveLoanRequest(input: {
       freeLotSqm,
       notes,
     },
-    investorData: parsed.data.investorData,
+    investorData,
     receivedPaymentsByInvestor: [],
     groupIds: existing.groupId != null ? [existing.groupId] : [],
   };

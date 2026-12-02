@@ -50,6 +50,11 @@ import {
   GET as listLoanRequests,
   POST as createLoanRequest,
 } from "../../routes/api/loan-requests/+server";
+import { POST as approveLoanRequestRoute } from "../../routes/api/loan-requests/[id]/approve/+server";
+import { POST as rejectLoanRequestRoute } from "../../routes/api/loan-requests/[id]/reject/+server";
+import { POST as createPaymentSubmission } from "../../routes/api/loans/[id]/payment-submissions/+server";
+import { POST as confirmPaymentSubmissionRoute } from "../../routes/api/payment-submissions/[id]/confirm/+server";
+import { GET as getPaymentSubmissionSplit } from "../../routes/api/payment-submissions/[id]/split/+server";
 import { WORKSPACE_OWNER_EMAIL } from "$lib/server/workspace-owner";
 import {
   cleanupLoanFixture,
@@ -744,6 +749,67 @@ describe("authorization matrix: borrower self-service APIs", () => {
       sessionEvent(actors.borrower),
     );
     expect(response.status).toBe(200);
+  });
+
+  it("approve / reject loan requests reject anonymous with 401", async () => {
+    const approve = await routeHandler(approveLoanRequestRoute)(
+      sessionEvent(null, {
+        params: { id: "1" },
+        method: "POST",
+        body: { version: 1, investorData: [{ investorId: 1, amount: 1000 }] },
+      }),
+    );
+    expect(approve.status).toBe(401);
+
+    const reject = await routeHandler(rejectLoanRequestRoute)(
+      sessionEvent(null, {
+        params: { id: "1" },
+        method: "POST",
+        body: { version: 1, reason: "No" },
+      }),
+    );
+    expect(reject.status).toBe(401);
+  });
+
+  it("payment submission create / confirm / split reject anonymous with 401", async () => {
+    const create = await routeHandler(createPaymentSubmission)(
+      sessionEvent(null, {
+        params: { id: String(fixture.loanId) },
+        method: "POST",
+        body: {
+          amount: 100,
+          paidDate: "2026-06-01",
+          purpose: "next_due",
+          receipts: [{ imageUrl: "storage:uploads/x/r.jpg" }],
+        },
+      }),
+    );
+    expect(create.status).toBe(401);
+
+    const confirm = await routeHandler(confirmPaymentSubmissionRoute)(
+      sessionEvent(null, {
+        params: { id: "1" },
+        method: "POST",
+        body: { version: 1 },
+      }),
+    );
+    expect(confirm.status).toBe(401);
+
+    const split = await routeHandler(getPaymentSubmissionSplit)(
+      sessionEvent(null, { params: { id: "1" } }),
+    );
+    expect(split.status).toBe(401);
+  });
+
+  it("linked investor cannot confirm a payment submission", async () => {
+    const confirm = await routeHandler(confirmPaymentSubmissionRoute)(
+      sessionEvent(actors.investor, {
+        params: { id: "1" },
+        method: "POST",
+        body: { version: 1 },
+      }),
+    );
+    expect([401, 404]).toContain(confirm.status);
   });
 });
 
