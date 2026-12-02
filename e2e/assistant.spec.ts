@@ -553,7 +553,9 @@ test("history delete removes the conversation", async ({ page }) => {
   });
   await deleteButton.hover();
   await deleteButton.click();
-  await expect(page.getByText("No conversations yet.")).toBeVisible({
+  await expect(
+    page.getByText("No conversations yet", { exact: true }),
+  ).toBeVisible({
     timeout: 20_000,
   });
 });
