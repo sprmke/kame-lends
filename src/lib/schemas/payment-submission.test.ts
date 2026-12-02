@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  paymentSubmissionConfirmSchema,
   paymentSubmissionPurposeSchema,
+  paymentSubmissionRejectSchema,
   paymentSubmissionWriteSchema,
 } from "./payment-submission";
 
@@ -54,5 +56,38 @@ describe("payment submission write schema", () => {
     expect(
       paymentSubmissionPurposeSchema.safeParse("overpayment").success,
     ).toBe(false);
+  });
+});
+
+describe("payment submission confirm and reject schemas", () => {
+  it("accepts confirm with version only or with a split", () => {
+    expect(
+      paymentSubmissionConfirmSchema.safeParse({ version: 1 }).success,
+    ).toBe(true);
+    expect(
+      paymentSubmissionConfirmSchema.safeParse({
+        version: 1,
+        split: [
+          {
+            loanInvestorId: 10,
+            amount: 500,
+            interestPeriodId: 100,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it("requires a reject reason", () => {
+    expect(
+      paymentSubmissionRejectSchema.safeParse({ version: 1, reason: "" })
+        .success,
+    ).toBe(false);
+    expect(
+      paymentSubmissionRejectSchema.safeParse({
+        version: 1,
+        reason: "Receipt unclear",
+      }).success,
+    ).toBe(true);
   });
 });

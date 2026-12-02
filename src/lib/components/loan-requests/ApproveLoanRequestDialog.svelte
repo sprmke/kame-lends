@@ -16,6 +16,13 @@
 		requestId: number;
 		version: number;
 		defaultAmount: number;
+		proposedInterestRate?: number;
+		proposedInterestType?: 'rate' | 'fixed';
+		proposedInterestPeriods?: Array<{
+			dueDate: string | Date;
+			interestRate: number;
+			interestType?: 'rate' | 'fixed';
+		}>;
 		onApproved?: (loanId: number) => void | Promise<void>;
 		onAccepted?: () => void | Promise<void>;
 	}
@@ -26,6 +33,9 @@
 		requestId,
 		version,
 		defaultAmount,
+		proposedInterestRate = 0,
+		proposedInterestType = 'rate',
+		proposedInterestPeriods = [],
 		onApproved,
 		onAccepted
 	}: Props = $props();
@@ -61,12 +71,19 @@
 	);
 
 	function buildInvestorPayload() {
+		const periods = proposedInterestPeriods.map((period) => ({
+			dueDate: period.dueDate,
+			interestRate: Number(period.interestRate),
+			interestType: period.interestType ?? proposedInterestType
+		}));
 		return [
 			{
 				investorId: Number(investorId),
 				amount: Number(amount),
-				interestRate: 0,
-				interestType: 'rate',
+				interestRate: Number(proposedInterestRate),
+				interestType: proposedInterestType,
+				hasMultipleInterest: periods.length > 0,
+				interestPeriods: periods,
 				sentDate,
 				receipts
 			}
@@ -159,7 +176,7 @@
 				<Input id="approve-sent" type="date" bind:value={sentDate} class="min-h-11" />
 			</div>
 		</div>
-		<ReceiptUploadField {receipts} onChange={(r) => (receipts = r)} required={false} />
+		<ReceiptUploadField {receipts} onChange={(r) => (receipts = r)} required={true} />
 	</div>
 	{#snippet footer()}
 		<div class="flex w-full flex-col gap-2 pb-safe">

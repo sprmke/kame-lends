@@ -131,6 +131,9 @@
 	requestId={request.id}
 	version={request.version}
 	defaultAmount={Number(request.requestedAmount)}
+	proposedInterestRate={Number(request.proposedInterestRate)}
+	proposedInterestType={request.proposedInterestType}
+	proposedInterestPeriods={request.payload?.proposedInterestPeriods ?? []}
 	onApproved={async (loanId) => {
 		await goto(`/loans/${loanId}`);
 	}}

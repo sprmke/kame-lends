@@ -114,6 +114,7 @@ jobs:
           bun run test:e2e --
           --project=setup
           --project=money-flows
+          --project=borrower-self-service
           --project=authenticated
           --project=modals
           --project=a11y

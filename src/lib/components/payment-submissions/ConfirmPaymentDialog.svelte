@@ -10,6 +10,7 @@
 		loanInvestorId: number;
 		investorName: string;
 		amount: number;
+		interestPeriodId: number | null;
 	};
 
 	interface Props {
@@ -60,7 +61,19 @@
 						loanName = `Loan ${loanId}`;
 					});
 				if (!splitPayload.error && Array.isArray(splitPayload.split)) {
-					split = splitPayload.split;
+					split = splitPayload.split.map(
+						(row: {
+							loanInvestorId: number;
+							investorName: string;
+							amount: number;
+							interestPeriodId?: number | null;
+						}) => ({
+							loanInvestorId: row.loanInvestorId,
+							investorName: row.investorName,
+							amount: row.amount,
+							interestPeriodId: row.interestPeriodId ?? null
+						})
+					);
 				}
 			})
 			.catch(() => toast.error('Could not load payment.'))
@@ -88,7 +101,7 @@
 					split: split.map((row) => ({
 						loanInvestorId: row.loanInvestorId,
 						amount: row.amount,
-						interestPeriodId: null
+						interestPeriodId: row.interestPeriodId
 					}))
 				})
 			});

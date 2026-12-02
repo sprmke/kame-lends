@@ -1,6 +1,6 @@
 # `/review`
 
-Shared inbox for workspace owners: loan requests and borrower payment submissions.
+Shared inbox for workspace owners: loan requests and borrower payment submissions. Confirming a payment writes real `received_payments` rows (with interest-period links from the split proposal), then runs the same group activity path as a manual payment.
 
 ## Access
 

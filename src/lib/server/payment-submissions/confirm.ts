@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import type { RequestEvent } from "@sveltejs/kit";
 import { db } from "$lib/server/db";
 import { loanInvestors, loanPaymentSubmissions } from "$lib/server/db/schema";
 import {
@@ -17,9 +18,11 @@ import {
   type ProposedPaymentSplitRow,
 } from "$lib/money/propose-payment-split";
 import type { PaymentSplitPurpose } from "$lib/money/propose-payment-split";
+import { resolveConfirmSplit } from "$lib/money/resolve-confirm-split";
 import { toDateKey } from "$lib/dates/business-date";
+import { toLocalDateString } from "$lib/date-utils";
 import { invalidateLoanData } from "$lib/server/cache-invalidation";
-import { enqueueJob } from "$lib/server/jobs/queue";
+import { enqueueGroupLoanChanged, enqueueJob } from "$lib/server/jobs/queue";
 import { loadLoanLedger } from "$lib/server/loan-ledger";
 import {
   recalculateInterestPeriodStatusFromLinkedPayments,
@@ -113,7 +116,9 @@ export async function proposeSplitForSubmission(
 export async function confirmPaymentSubmission(input: {
   submissionId: number;
   ownerUserId: string;
+  actorEmail?: string | null;
   body: unknown;
+  event?: RequestEvent;
 }): Promise<
   | { ok: true; submission: ReturnType<typeof serializeSubmission> }
   | { ok: false; status: number; error: string }
@@ -180,19 +185,21 @@ export async function confirmPaymentSubmission(input: {
     return { ok: false, status: 404, error: "Not found" };
   }
 
-  let splitRows: ProposedPaymentSplitRow[];
-  if (data.split?.length) {
-    splitRows = await enrichSplitNames(
-      existing.loanId,
-      splitFromInput(data.split),
-    );
-  } else {
-    splitRows = proposePaymentSplit(ledger, confirmedC, {
+  const proposedRows = await enrichSplitNames(
+    existing.loanId,
+    proposePaymentSplit(ledger, confirmedC, {
       purpose: existing.purpose as PaymentSplitPurpose,
       interestPeriodId: existing.interestPeriodId,
-    });
-    splitRows = await enrichSplitNames(existing.loanId, splitRows);
-  }
+    }),
+  );
+  const clientSplit = data.split?.length
+    ? await enrichSplitNames(existing.loanId, splitFromInput(data.split))
+    : null;
+  const splitRows = resolveConfirmSplit({
+    clientSplit,
+    proposed: proposedRows,
+    confirmedC,
+  });
 
   if (!paymentSplitSumsTo(splitRows, confirmedC)) {
     return {
@@ -322,6 +329,35 @@ export async function confirmPaymentSubmission(input: {
     },
     dedupeKey: `payment_submission:${existing.id}:confirmed:${refreshed.version}`,
   });
+
+  try {
+    const investorNames = [
+      ...new Set(
+        splitRows
+          .map((row) => row.investorName?.trim())
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ];
+    await enqueueGroupLoanChanged(existing.loanId, {
+      activity: {
+        type: "payment_received",
+        entityId: existing.loanId,
+        actorUserId: input.ownerUserId,
+        actorEmail: input.actorEmail ?? undefined,
+        detail: {
+          amount: confirmedPesos,
+          date: toLocalDateString(existing.paidDate),
+          investorName: investorNames.join(", "),
+        },
+      },
+    });
+    if (input.event) {
+      const { scheduleDrain } = await import("$lib/server/jobs/after-response");
+      scheduleDrain(input.event);
+    }
+  } catch (groupErr) {
+    console.error("[groups] post-confirm-payment sync failed", groupErr);
+  }
 
   return { ok: true, submission: serializeSubmission(refreshed) };
 }
