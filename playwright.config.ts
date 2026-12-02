@@ -105,6 +105,16 @@ export default defineConfig({
       },
     },
     {
+      name: "borrower-self-service",
+      testMatch: /borrower-self-service\.spec\.ts/,
+      dependencies: ["setup"],
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: "e2e/.auth/admin.json",
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+    {
       name: "webkit-smoke",
       testMatch: /webkit-smoke\.spec\.ts/,
       dependencies: ["setup"],
