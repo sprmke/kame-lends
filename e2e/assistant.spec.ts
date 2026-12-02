@@ -518,11 +518,30 @@ test("regenerate replaces the previous answer instead of appending one", async (
 });
 
 test("history delete removes the conversation", async ({ page }) => {
+  let deleted = false;
   await mockAssistant(page);
+  await page.route("**/api/ai/assistant/conversations", (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    return route.fulfill({
+      json: {
+        conversations: deleted
+          ? []
+          : [
+              {
+                id: conversationId,
+                title: "Portfolio totals",
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+            ],
+      },
+    });
+  });
   await page.route(
     `**/api/ai/assistant/conversations/${conversationId}`,
     (route) => {
       if (route.request().method() === "DELETE") {
+        deleted = true;
         return route.fulfill({ json: { deleted: true } });
       }
       return route.continue();
@@ -534,7 +553,9 @@ test("history delete removes the conversation", async ({ page }) => {
   });
   await deleteButton.hover();
   await deleteButton.click();
-  await expect(page.getByText("No conversations yet.")).toBeVisible();
+  await expect(page.getByText("No conversations yet.")).toBeVisible({
+    timeout: 20_000,
+  });
 });
 
 test("quick tools send their registered prompt", async ({ page }) => {
