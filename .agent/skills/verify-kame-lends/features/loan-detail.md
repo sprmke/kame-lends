@@ -5,8 +5,7 @@ over `/loans`; on phone and by URL it is the page `/loans/[id]`.
 
 ## Sub-features
 
-- Summary: Total Balance, status, collected progress, Total Amount, Total Received; Figures; Loan Details
-- Principal disbursements, Interest periods, Received payments; Actions menu; Close
+- Summary: Total Balance, status, collected progress, Total Amount, Total Received; Figures; Loan Details; principal disbursements, Interest periods, Received payments; Actions menu; Close
 
 ## How to get to it (user POV)
 

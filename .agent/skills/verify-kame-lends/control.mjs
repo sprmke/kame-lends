@@ -96,7 +96,7 @@ export function parseArgs(argv) {
   if (command === "login" && !TEST_USERS[args[0]]) {
     fail(`"${args[0]}" is not a local test user`, "use: login e2e");
   }
-  if (flags.width !== undefined) {
+  if ("width" in flags) {
     flags.width = Number(flags.width);
     if (!WIDTHS[flags.width]) fail("--width must be 375, 768 or 1280");
   }
@@ -214,7 +214,7 @@ function pickPort(env) {
   const print = ["scripts/dev/ui-worktree.sh", "--print-port"];
   let port = Number(sh("bash", print, { env }));
   for (let i = 0; i < 100 && foreign(port); i++) {
-    port = port >= 3299 ? 3200 : port + 1;
+    port = port >= 3299 ? 3201 : port + 1;
   }
   return port;
 }
@@ -222,7 +222,7 @@ function pickPort(env) {
 async function up() {
   const old = readState();
   if (old && owned(old.server)) {
-    if ((await probeSignin(old.origin)).status === 200) {
+    if ((await probeSignin(old.origin)).localLogin) {
       return { ok: true, reused: true, ...old };
     }
     fail(
@@ -519,7 +519,7 @@ async function drive(command, args, flags) {
     const width = page.viewportSize().width;
     const name = `${slug || "home"}-${width}.png`;
     const file = path.resolve(args[0] ?? path.join(EVIDENCE, head(), name));
-    if (inRoot(file) && !file.startsWith(DIR)) {
+    if (inRoot(file) && !file.startsWith(`${DIR}${path.sep}`)) {
       fail(`${file} is in the repo`, "save under .local/verify or outside it");
     }
     fs.mkdirSync(path.dirname(file), { recursive: true });

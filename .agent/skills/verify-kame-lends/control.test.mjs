@@ -36,6 +36,7 @@ describe("verify-kame-lends control parseArgs", () => {
     [["open", "//example.com/x"], /path on this origin/],
     [["login", "someone@example.com"], /not a local test user/],
     [["screenshot", "--width", "1024"], /375, 768 or 1280/],
+    [["screenshot", "--width"], /375, 768 or 1280/],
     [["screenshot", "notes.md"], /\.png/],
   ])("rejects %j", (argv, error) => {
     expect(() => parseArgs(argv)).toThrow(error);

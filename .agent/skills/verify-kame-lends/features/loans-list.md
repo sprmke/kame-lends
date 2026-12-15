@@ -5,8 +5,7 @@
 ## Sub-features
 
 - Period picker (`?from=&to=`), tabs (Managing, Invested, Borrowed, Witnessed, Commissioned)
-- Cards: Principal, Total, Interest, Completed; search, More filters, Export PDF, New Loan
-- Views: Table (desktop default), Cards, Calendar, Timeline (phone default)
+- Cards: Principal, Total, Interest, Completed; search, More filters, Export PDF, New Loan; views: Table (desktop default), Cards, Calendar, Timeline (phone default)
 
 ## How to get to it (user POV)
 
