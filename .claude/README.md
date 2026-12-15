@@ -30,6 +30,8 @@ Workflow: `workflow`, `workflow-intake-scratchpads`; commands in `.claude/comman
 
 Key domain skills: `loan-domain`, `sveltekit-conventions`, `drizzle-neon`, `auth-js-sveltekit`, `pdf-export`, `google-calendar-integration`, `pwa`.
 
+Prove UI and flow changes in the real app: `verify-kame-lends`.
+
 ## Hooks (`.claude/settings.json`)
 
 | Script                        | Event             | Purpose                                                 |
