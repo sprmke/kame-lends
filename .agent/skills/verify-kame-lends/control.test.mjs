@@ -1,0 +1,57 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { parseArgs } from "./control.mjs";
+
+const CONTROL = fileURLToPath(new URL("./control.mjs", import.meta.url));
+const run = (...argv) =>
+  spawnSync(process.execPath, [CONTROL, ...argv], { encoding: "utf8" });
+
+describe("verify-kame-lends control parseArgs", () => {
+  it("parses commands, arguments and flags", () => {
+    expect(parseArgs([]).command).toBe("help");
+    expect(parseArgs(["--help"]).command).toBe("help");
+    expect(parseArgs(["click", "button", "New Loan"])).toEqual({
+      command: "click",
+      args: ["button", "New Loan"],
+      flags: {},
+    });
+    const shot = parseArgs(["screenshot", "a.png", "--width", "375", "--full"]);
+    expect(shot.flags).toEqual({ width: 375, full: true });
+    expect(parseArgs(["screenshot", "--width=768"]).flags).toEqual({
+      width: 768,
+    });
+    expect(parseArgs(["open", "/loans?view=cards"]).args).toEqual([
+      "/loans?view=cards",
+    ]);
+    expect(parseArgs(["login", "e2e"]).args).toEqual(["e2e"]);
+  });
+
+  it.each([
+    [["deploy"], /unknown command/],
+    [["open", "/loans", "--full"], /does not take --full/],
+    [["click", "button"], /takes 2 argument/],
+    [["up", "extra"], /takes 0 argument/],
+    [["open", "https://example.com"], /path on this origin/],
+    [["open", "//example.com/x"], /path on this origin/],
+    [["login", "someone@example.com"], /not a local test user/],
+    [["screenshot", "--width", "1024"], /375, 768 or 1280/],
+    [["screenshot", "--width"], /375, 768 or 1280/],
+    [["screenshot", "notes.md"], /\.png/],
+  ])("rejects %j", (argv, error) => {
+    expect(() => parseArgs(argv)).toThrow(error);
+  });
+});
+
+describe("verify-kame-lends control CLI", () => {
+  it("exits 0 on --help and 1 with a JSON error on a bad command", () => {
+    const help = run("--help");
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain(
+      "Usage: node .agent/skills/verify-kame-lends",
+    );
+    const bad = run("deploy");
+    expect(bad.status).toBe(1);
+    expect(JSON.parse(bad.stdout)).toMatchObject({ ok: false });
+  });
+});
