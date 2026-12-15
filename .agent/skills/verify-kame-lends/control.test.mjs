@@ -49,8 +49,14 @@ describe("verify-kame-lends control parseArgs", () => {
 
   it("keeps open on paths and login on the local test user", () => {
     expect(() => parseArgs(["open", "https://example.com"])).toThrow(
-      /starts with "\/"/,
+      /path on this origin/,
     );
+    expect(() => parseArgs(["open", "//example.com/x"])).toThrow(
+      /path on this origin/,
+    );
+    expect(parseArgs(["open", "/loans?view=cards"]).args).toEqual([
+      "/loans?view=cards",
+    ]);
     expect(parseArgs(["login", "e2e"]).args).toEqual(["e2e"]);
     expect(() => parseArgs(["login", "someone@example.com"])).toThrow(
       /not a local test user/,

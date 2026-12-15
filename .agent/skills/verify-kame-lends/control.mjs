@@ -15,13 +15,10 @@ const EVIDENCE = path.join(DIR, "evidence");
 const LOG = path.join(DIR, "up.log");
 const PORT_FILE = path.join(ROOT, ".local/vite-port");
 
-export const LOCAL_DATABASE_URL =
+const LOCAL_DATABASE_URL =
   "postgresql://kame_lends:kame_lends@127.0.0.1:5433/kame_lends";
-export const TEST_USERS = {
-  e2e: "e2e@example.com",
-  "e2e@example.com": "e2e@example.com",
-};
-export const WIDTHS = { 375: 812, 768: 1024, 1280: 900 };
+const TEST_USERS = { e2e: "e2e@example.com" };
+const WIDTHS = { 375: 812, 768: 1024, 1280: 900 };
 
 const HELP = `verify-kame-lends: launch, drive and inspect this worktree's Kame Lends
 on local seed data. Each command prints one JSON object; "ok": false exits 1
@@ -94,8 +91,8 @@ export function parseArgs(argv) {
     const want = min === max ? min : `${min} to ${max}`;
     fail(`${command} takes ${want} argument(s), got ${args.length}`);
   }
-  if (command === "open" && !args[0].startsWith("/")) {
-    fail(`open takes a path that starts with "/", got "${args[0]}"`);
+  if (command === "open" && !/^\/(?!\/)/.test(args[0])) {
+    fail(`open takes a path on this origin like /loans, got "${args[0]}"`);
   }
   if (command === "login" && !TEST_USERS[args[0]]) {
     fail(`"${args[0]}" is not a local test user`, "use: login e2e");
@@ -107,12 +104,14 @@ export function parseArgs(argv) {
   return { command, args, flags };
 }
 
-function sh(cmd, args, opts = {}) {
+const sh = (cmd, args, opts = {}) =>
+  execFileSync(cmd, args, { cwd: ROOT, stdio: "pipe", ...opts })
+    .toString()
+    .trim();
+
+function probe(cmd, args) {
   try {
-    const stdio = ["ignore", "pipe", "ignore"];
-    return execFileSync(cmd, args, { cwd: ROOT, stdio, ...opts })
-      .toString()
-      .trim();
+    return sh(cmd, args);
   } catch {
     return "";
   }
@@ -124,11 +123,15 @@ const writeState = (state) =>
   fs.writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 const listenerPid = (port) =>
   Number(
-    sh("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]).split("\n")[0],
+    probe("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]).split(
+      "\n",
+    )[0],
   ) || null;
 const cwdOf = (pid) =>
-  sh("lsof", ["-a", "-p", `${pid}`, "-d", "cwd", "-Fn"]).match(/^n(.*)$/m)?.[1];
-const pgidOf = (pid) => Number(sh("ps", ["-o", "pgid=", "-p", `${pid}`]));
+  probe("lsof", ["-a", "-p", `${pid}`, "-d", "cwd", "-Fn"]).match(
+    /^n(.*)$/m,
+  )?.[1];
+const pgidOf = (pid) => Number(probe("ps", ["-o", "pgid=", "-p", `${pid}`]));
 const inRoot = (dir) => dir === ROOT || dir?.startsWith(`${ROOT}${path.sep}`);
 const head = () => sh("git", ["rev-parse", "--short=12", "HEAD"]);
 
@@ -293,7 +296,7 @@ async function down() {
     return { ok: true, stopped: [], note: "no state: nothing recorded" };
   const owners = {
     browser: (pid) =>
-      sh("ps", ["-o", "command=", "-p", `${pid}`]).includes(PROFILE),
+      probe("ps", ["-o", "command=", "-p", `${pid}`]).includes(PROFILE),
     server: (pid) => pgidOf(pid) === pid && inRoot(cwdOf(pid)),
   };
   const stopped = [];
@@ -367,9 +370,10 @@ async function connect() {
 }
 
 function assertOrigin(page, origin) {
-  if (page.url() === "about:blank")
-    fail("no page is open", "run open <path> or login e2e");
-  const at = new URL(page.url()).origin;
+  const url = new URL(page.url());
+  if (!url.protocol.startsWith("http"))
+    fail("no app page is open", "run open <path> or login e2e");
+  const at = url.origin;
   if (at !== origin)
     fail(`the page is on ${at}, not ${origin}`, "run open <path> to return");
 }
@@ -442,8 +446,6 @@ async function drive(command, args, flags) {
       command === "open" ? args[0] : "/signin",
       state.origin,
     );
-    if (target.origin !== state.origin)
-      fail(`${args[0]} leaves ${state.origin}`);
     const response = await page.goto(target.href, { waitUntil: "load" });
     result.status = response?.status();
     if (command === "login") {
