@@ -19,16 +19,17 @@ const LOCAL_DATABASE_URL =
   "postgresql://kame_lends:kame_lends@127.0.0.1:5433/kame_lends";
 const TEST_USERS = { e2e: "e2e@example.com" };
 const WIDTHS = { 375: 812, 768: 1024, 1280: 900 };
+const SEED_SQL =
+  "select due_date from loans where loan_name = 'E2E Money Loan'";
 
-const HELP = `verify-kame-lends: launch, drive and inspect this worktree's Kame Lends
-on local seed data. Each command prints one JSON object; "ok": false exits 1
-with "error" and "hint".
+const HELP = `verify-kame-lends: drive this worktree's Kame Lends on local seed data.
+Each command prints one JSON object; "ok": false exits 1 with "error", "hint".
 
 Usage: node .agent/skills/verify-kame-lends/control.mjs <command> [args]
 
   up                   ./dev.sh with the local DATABASE_URL: shared Postgres on
                        127.0.0.1:5433, migrations, seed, Vite on this worktree's port
-  doctor               read-only: our process, port answers, loopback database
+  doctor               read-only: our process, port, loopback database, seed loan
   login e2e            sign in with "Use local test account" (e2e@example.com)
   open <path>          go to a path on this worktree's origin, e.g. open /loans
   snapshot             accessibility tree: roles and names for click and fill
@@ -36,11 +37,9 @@ Usage: node .agent/skills/verify-kame-lends/control.mjs <command> [args]
   fill <label> <text>  e.g. fill "Search loans by name or notes..." E2E
   press <keys>         e.g. press Escape
   screenshot [file]    PNG once the layout settles (default .local/verify/evidence)
-                       --width 375|768|1280 (default 1280), --full for whole page
+                       --width 375|768|1280 (kept for later commands), --full
   down                 stop what this worktree's up started (by PID) and the
                        browser; leaves the shared Postgres and the evidence
-
-Drive output lists "errors" (console, page errors, HTTP 5xx) seen meanwhile.
 `;
 
 const ARITY = {
@@ -97,9 +96,12 @@ export function parseArgs(argv) {
   if (command === "login" && !TEST_USERS[args[0]]) {
     fail(`"${args[0]}" is not a local test user`, "use: login e2e");
   }
-  if (command === "screenshot") {
-    flags.width = Number(flags.width ?? 1280);
+  if (flags.width !== undefined) {
+    flags.width = Number(flags.width);
     if (!WIDTHS[flags.width]) fail("--width must be 375, 768 or 1280");
+  }
+  if (args[0] && command === "screenshot" && !args[0].endsWith(".png")) {
+    fail(`screenshot file must end in .png, got "${args[0]}"`);
   }
   return { command, args, flags };
 }
@@ -134,6 +136,9 @@ const cwdOf = (pid) =>
 const pgidOf = (pid) => Number(probe("ps", ["-o", "pgid=", "-p", `${pid}`]));
 const inRoot = (dir) => dir === ROOT || dir?.startsWith(`${ROOT}${path.sep}`);
 const head = () => sh("git", ["rev-parse", "--short=12", "HEAD"]);
+const startOf = (pid) => probe("ps", ["-o", "lstart=", "-p", `${pid}`]);
+const track = (pid) => ({ pid, start: startOf(pid) });
+const owned = (proc) => Boolean(proc?.pid) && startOf(proc.pid) === proc.start;
 
 function alive(pid) {
   try {
@@ -146,11 +151,7 @@ function alive(pid) {
 
 function postgresUp() {
   return new Promise((resolve) => {
-    const socket = net.connect({
-      host: "127.0.0.1",
-      port: 5433,
-      timeout: 1000,
-    });
+    const socket = net.connect(5433, "127.0.0.1").setTimeout(1000);
     const finish = (open) => {
       socket.destroy();
       resolve(open);
@@ -198,9 +199,29 @@ function launchEnv() {
   return env;
 }
 
+function pickPort(env) {
+  const foreign = (port) => {
+    const pid = listenerPid(port);
+    if (pid && inRoot(cwdOf(pid))) {
+      fail(
+        `port ${port} is held by pid ${pid} of this worktree, not started by up`,
+        "stop that UI tab or e2e server yourself: up never stops or adopts it",
+      );
+    }
+    return pid;
+  };
+  foreign(4174);
+  const print = ["scripts/dev/ui-worktree.sh", "--print-port"];
+  let port = Number(sh("bash", print, { env }));
+  for (let i = 0; i < 100 && foreign(port); i++) {
+    port = port >= 3299 ? 3200 : port + 1;
+  }
+  return port;
+}
+
 async function up() {
   const old = readState();
-  if (old && alive(old.server.pid)) {
+  if (old && owned(old.server)) {
     if ((await probeSignin(old.origin)).status === 200) {
       return { ok: true, reused: true, ...old };
     }
@@ -209,17 +230,9 @@ async function up() {
       "run down, then up",
     );
   }
+  if (old) await down();
   const env = launchEnv();
-  const port = sh("bash", ["scripts/dev/ui-worktree.sh", "--print-port"], {
-    env,
-  });
-  const squatter = listenerPid(port);
-  if (squatter && inRoot(cwdOf(squatter))) {
-    fail(
-      `port ${port} already serves this worktree (pid ${squatter}), not started by up`,
-      "stop that UI tab yourself: up never adopts a server whose database it did not set",
-    );
-  }
+  env.LOCAL_DEV_PORT = String(pickPort(env));
   const sharedDb = (await postgresUp()) ? "reused" : "started";
   fs.mkdirSync(DIR, { recursive: true });
   fs.rmSync(PORT_FILE, { force: true });
@@ -231,7 +244,7 @@ async function up() {
     stdio: ["ignore", out, out],
   });
   child.unref();
-  const state = { server: { pid: child.pid }, browser: null, head: head() };
+  const state = { server: track(child.pid), browser: null };
   writeState(state);
 
   const running = () =>
@@ -245,6 +258,9 @@ async function up() {
   );
   if (!state.port)
     fail("./dev.sh picked no port in 5 minutes", `read ${LOG}, then run down`);
+  if (!fs.readFileSync(LOG, "utf8").includes("E2E seed ready")) {
+    fail("./dev.sh did not seed the local database", `read ${LOG}, run down`);
+  }
   state.origin = `http://127.0.0.1:${state.port}`;
   writeState(state);
   const signin = await waitFor(async () => {
@@ -254,13 +270,9 @@ async function up() {
   }, 120_000);
   if (!signin)
     fail(`${state.origin}/signin did not answer`, `read ${LOG}, then run down`);
-  return {
-    ok: true,
-    ...state,
-    sharedDb,
-    localLogin: signin.localLogin,
-    log: LOG,
-  };
+  if (!signin.localLogin)
+    fail("/signin lacks Use local test account", "run down");
+  return { ok: true, ...state, sharedDb, log: LOG };
 }
 
 async function doctor() {
@@ -269,8 +281,16 @@ async function doctor() {
   const { pid } = state.server;
   const listener = listenerPid(state.port);
   const signin = await probeSignin(state.origin);
+  const psql = ["exec", "-T", "db", "psql", "-U", "kame_lends", "-Atc"];
+  const due = probe("docker", [
+    "compose",
+    "-p",
+    "kame-lends",
+    ...psql,
+    SEED_SQL,
+  ]);
   const checks = [
-    ["server process", alive(pid), `pid ${pid} started by up`],
+    ["server process", owned(state.server), `pid ${pid} started by up`],
     [
       "port owner",
       Boolean(listener) && pgidOf(listener) === pid,
@@ -284,6 +304,13 @@ async function doctor() {
       signin.localLogin
         ? "/signin offers Use local test account (vite dev + loopback DATABASE_URL)"
         : "/signin lacks Use local test account: DATABASE_URL is not loopback; run down",
+    ],
+    [
+      "seed loan",
+      Boolean(due),
+      due
+        ? `E2E Money Loan due ${due}: /loans lists it in that month`
+        : "no E2E Money Loan in the local database: run down, then up",
     ],
   ].map(([name, ok, detail]) => ({ name, ok, detail }));
   const ok = checks.every((c) => c.ok);
@@ -302,7 +329,7 @@ async function down() {
   const stopped = [];
   for (const [name, owns] of Object.entries(owners)) {
     const pid = state[name]?.pid;
-    if (!pid || !alive(pid) || !owns(pid)) continue;
+    if (!owned(state[name]) || !owns(pid)) continue;
     process.kill(-pid, "SIGTERM");
     if (!(await waitFor(() => !alive(pid), 10_000)))
       process.kill(-pid, "SIGKILL");
@@ -321,14 +348,14 @@ async function connect() {
   const state = readState();
   if (!state?.origin) fail("nothing running for this worktree", "run up");
   const { chromium } = await import("@playwright/test");
-  if (!state.browser || !alive(state.browser.pid)) {
+  if (!owned(state.browser)) {
     const portFile = path.join(PROFILE, "DevToolsActivePort");
     fs.rmSync(portFile, { force: true });
     const flags = `--headless=new --remote-debugging-port=0 --no-first-run
-      --no-default-browser-check --window-size=1280,900`.split(/\s+/);
+      --no-default-browser-check --window-size=1280,900 about:blank`;
     const child = spawn(
       chromium.executablePath(),
-      [...flags, `--user-data-dir=${PROFILE}`],
+      [...flags.split(/\s+/), `--user-data-dir=${PROFILE}`],
       { detached: true, stdio: "ignore" },
     );
     child.unref();
@@ -340,7 +367,7 @@ async function connect() {
     );
     if (!cdpPort)
       fail("headless Chrome did not start", "run down, then try again");
-    state.browser = { pid: child.pid, cdpPort };
+    state.browser = { ...track(child.pid), cdpPort };
     writeState(state);
   }
   const browser = await chromium.connectOverCDP(
@@ -348,6 +375,8 @@ async function connect() {
   );
   const context = browser.contexts()[0];
   const page = context.pages()[0] ?? (await context.newPage());
+  const width = state.width ?? 1280;
+  await page.setViewportSize({ width, height: WIDTHS[width] });
   const errors = [];
   const inflight = new Set();
   page.on(
@@ -446,6 +475,8 @@ async function drive(command, args, flags) {
       command === "open" ? args[0] : "/signin",
       state.origin,
     );
+    if (target.origin !== state.origin)
+      fail(`${args[0]} leaves ${state.origin}`);
     const response = await page.goto(target.href, { waitUntil: "load" });
     result.status = response?.status();
     if (command === "login") {
@@ -468,11 +499,12 @@ async function drive(command, args, flags) {
     await target.fill(args[1], { timeout: 10_000 });
   }
   if (command === "press") await page.keyboard.press(args[0]);
-  if (command === "screenshot") {
+  if (command === "screenshot" && flags.width) {
     await page.setViewportSize({
       width: flags.width,
       height: WIDTHS[flags.width],
     });
+    writeState({ ...state, width: flags.width });
   }
   result.settled = await settle(page, inflight);
   if (!result.settled)
@@ -484,11 +516,15 @@ async function drive(command, args, flags) {
     const slug = new URL(page.url()).pathname
       .replace(/\W+/g, "-")
       .replace(/^-|-$/g, "");
-    const name = `${slug || "home"}-${flags.width}.png`;
-    const file = path.resolve(args[0] ?? path.join(EVIDENCE, state.head, name));
+    const width = page.viewportSize().width;
+    const name = `${slug || "home"}-${width}.png`;
+    const file = path.resolve(args[0] ?? path.join(EVIDENCE, head(), name));
+    if (inRoot(file) && !file.startsWith(DIR)) {
+      fail(`${file} is in the repo`, "save under .local/verify or outside it");
+    }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await page.screenshot({ path: file, fullPage: Boolean(flags.full) });
-    Object.assign(result, { file, width: flags.width });
+    Object.assign(result, { file, width });
   }
   return { ...result, url: page.url(), title: await page.title(), errors };
 }

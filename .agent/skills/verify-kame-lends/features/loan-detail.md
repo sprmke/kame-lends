@@ -23,9 +23,8 @@ Preconditions: `login e2e`, `open /loans` at 1280.
 | Capture | `node $C screenshot`                  | PNG of the dialog over the list                                     |
 | Close   | `node $C press Escape`                | snapshot has no `dialog`                                            |
 
-At 375: `node $C click button "In, Due, E2E Money Loan"` (timeline entry).
-
 ## Gotchas
 
+- At 375, open it from the timeline: `node $C click button "In, Due, E2E Money Loan"`.
 - Click the name cell, not the row: the row's center is the Signing cell, which opens `/loans/[id]/sign`.
 - Record payment, Fund Transfer and Mark paid need a receipt image; `control.mjs` cannot upload yet.

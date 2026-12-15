@@ -11,25 +11,24 @@ exits 1 with `error` and `hint`. From the worktree root: `C=.agent/skills/verify
 
 ## Launch
 
-`node $C up` runs `./dev.sh` with, for that process only:
+`node $C up` runs `./dev.sh` with, for that process only: `DATABASE_URL` set to the local Docker URL
+(`127.0.0.1:5433`), never `.env.local` (an Orca worktree copies it from the main checkout, and it may point at
+hosted Neon); `COMPOSE_PROJECT_NAME=kame-lends`, so all worktrees share one Postgres container (`kame-lends-db-1`),
+reused when running and started when stopped; and `LOCAL_DEV_PORT`, this worktree's sticky port (3201 to 3299).
+`./dev.sh` pushes the schema into an empty database, applies pending migrations, seeds (`scripts/db/seed-e2e.ts`)
+and starts Vite. `up` fails unless the seed ran and `/signin` answers 200 with **Use local test account**. Log:
+`.local/verify/up.log`; state (PIDs with start times, port, width): `.local/verify/state.json`.
 
-- `DATABASE_URL` = the local Docker URL (`127.0.0.1:5433`), never `.env.local` (an Orca worktree copies it from
-  the main checkout, and it may point at hosted Neon);
-- `COMPOSE_PROJECT_NAME=kame-lends`, so every worktree shares one Postgres container (`kame-lends-db-1`): reused
-  when running, started when stopped;
-- `ORCA_WORKTREE_PATH` = this worktree, so `scripts/dev/ui-worktree.sh` picks its sticky port (3201 to 3299) and
-  writes `.local/vite-port`.
-
-`./dev.sh` pushes the schema into an empty database, applies pending migrations, runs `scripts/db/seed-e2e.ts`, then
-starts Vite. Ready when `GET /signin` answers 200; `up` prints `origin` and `localLogin: true`. Log:
-`.local/verify/up.log`; state (PIDs, port): `.local/verify/state.json`. `up` refuses when a process it did not start
-(an Orca UI tab) already serves this worktree's port: its database is unknown. Stop it, then run `up` again.
+`up` refuses when this worktree's port or the e2e port 4174 is held by a process of this worktree it did not start
+(an Orca UI tab, a Playwright server): stop it yourself. Run `up` in one worktree at a time: each run migrates and
+seeds the shared database, which then carries the newest branch's migrations.
 
 ## Doctor
 
-`node $C doctor` is read-only. Drive only when `ok` is true. Checks: the recorded PID is alive; the port's listener
-is in that PID's process group; `127.0.0.1:5433` accepts connections; `GET /signin` is 200; `/signin` offers **Use
-local test account**, which the app only does under `vite dev` with a `127.0.0.1`/`localhost` `DATABASE_URL`.
+`node $C doctor` is read-only. Drive only when `ok` is true. Checks: the recorded PID is alive and is the same
+process (start time); the port's listener is in its process group; `127.0.0.1:5433` accepts connections;
+`/signin` is 200 and offers **Use local test account** (the app only does that under `vite dev` with a loopback
+`DATABASE_URL`); the seed loan exists, with its due date.
 
 ## Drive
 
@@ -42,26 +41,25 @@ node $C fill "Search loans by name or notes..." "E2E"
 node $C press Escape
 ```
 
-- Every drive command checks the page is on this worktree's exact origin before and after it acts, then waits until
-  requests finish and the layout stops changing (`"settled": true`; when false, `pending` lists the open requests).
+- Each command checks the page is on this worktree's exact origin before and after it acts, then waits until
+  requests finish and the layout stops changing (`"settled": true`; when false, `pending` lists open requests).
 - `errors` lists console errors, page errors and HTTP 5xx seen during the command. Any entry is a finding.
-- One headless Chrome per worktree stays open between commands, so an open dialog is still open next command.
+- One headless Chrome per worktree stays open between commands, so a dialog opened by one command is still open.
 - Never Google OAuth or a real account; never coordinates.
 
 ## Evidence
 
-`node $C screenshot [file] [--width 375|768|1280] [--full]` writes a PNG (default
-`.local/verify/evidence/<head>/<path>-<width>.png`, gitignored, kept by `down`). Attach it with
-`st-agent evidence upload <pr url> --file <png>`; never commit media.
+`node $C screenshot [file.png] [--width 375|768|1280] [--full]` writes a PNG, by default to
+`.local/verify/evidence/<HEAD>/<path>-<width>.png` (gitignored, kept by `down`); a file inside the repo must be under
+`.local/verify`. The width stays for later commands. Attach with `st-agent evidence upload <pr url> --file <abs png>`;
+never commit media.
 
 - Drive the real user path (links, buttons, forms), not test-only endpoints.
-- Capture the action and the resulting state, with `errors` empty.
-- Check what the user sees change (the list row, the totals), not only a toast.
+- Capture the action and the resulting state, with `errors` empty; check what the user sees change, not a toast.
 - Seed data and the test account only. When the seed lacks what a journey needs, the journey fails and the reason
   goes in that feature's Gotchas. Never weaken a journey to make it pass.
 
 ## Cleanup
 
-`node $C down` stops the browser and the `./dev.sh` process group this worktree's `up` started, by recorded PID and
-only after checking the PID still belongs to this worktree. It leaves the shared Postgres running and the evidence
-in place. Run it after every failed attempt too.
+`node $C down` stops the browser and the `./dev.sh` process group this worktree's `up` started, only after checking
+the recorded PID, start time, process group and folder still match. It leaves the shared Postgres and the evidence. Run it after every failed attempt too.

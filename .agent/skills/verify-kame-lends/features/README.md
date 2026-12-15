@@ -15,4 +15,4 @@ screenshot width stays set until the next `--width`.
 | Loans list                    | `/loans`      | [loans-list.md](loans-list.md)   |
 | Loan detail                   | `/loans/[id]` | [loan-detail.md](loan-detail.md) |
 
-Not mapped yet: dashboard, create a loan, record a payment (both need a receipt upload `control.mjs` lacks).
+Not mapped yet (#55): dashboard, create a loan, record a payment (both need a receipt upload).

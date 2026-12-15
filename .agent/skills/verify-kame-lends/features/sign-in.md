@@ -15,11 +15,10 @@ Open any page signed out: it sends you to `/signin`. Click **Use local test acco
 
 Preconditions: `doctor` ok (its "loopback database" check proves the button is offered).
 
-| Action                  | Command                | Proof                                                  |
-| ----------------------- | ---------------------- | ------------------------------------------------------ |
-| Sign in                 | `node $C login e2e`    | `"url"` ends `/dashboard`, `"title": "Dashboard"`      |
-| Who is signed in        | `node $C snapshot`     | `button "EO E2E Owner e2e@example.com"` in the sidebar |
-| Revisit while signed in | `node $C open /signin` | `"url"` ends `/dashboard`                              |
+| Action           | Command             | Proof                                                  |
+| ---------------- | ------------------- | ------------------------------------------------------ |
+| Sign in          | `node $C login e2e` | `"url"` ends `/dashboard`, `"title": "Dashboard"`      |
+| Who is signed in | `node $C snapshot`  | `button "EO E2E Owner e2e@example.com"` in the sidebar |
 
 ## Gotchas
 

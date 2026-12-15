@@ -27,7 +27,8 @@ Preconditions: `login e2e`.
 
 ## Gotchas
 
-- The seed loan is in the current month; another period shows the empty state.
+- `/loans` shows one month. A reused database keeps the seed loan in the month it was first seeded (#57): `doctor`
+  prints its due date; open `/loans?from=<first of that month>&to=<due date>`.
 - Search and view are remembered: `fill "Search loans by name or notes..." ""` clears the search.
 - At 375 the list shows the timeline, with the loan twice (Out on the sent date, In on the due date). A `--full`
   phone shot paints the fixed bottom bar mid-page.
