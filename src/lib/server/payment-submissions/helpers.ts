@@ -71,10 +71,12 @@ export async function payableBalanceAfterPendingC(
   options: {
     paidDateKey?: string;
     excludeSubmissionId?: number;
+    client?: Pick<typeof db, "query" | "select">;
   } = {},
 ): Promise<{ balanceC: number; ledgerBalanceC: number; pendingC: number }> {
   const paidKey = options.paidDateKey ?? todayKey();
-  const ledger = await loadLoanLedger(loanId, { today: paidKey });
+  const client = options.client ?? db;
+  const ledger = await loadLoanLedger(loanId, { today: paidKey, client });
   const ledgerBalanceC = ledger?.balanceC ?? 0;
 
   const pendingWhere = and(
@@ -84,7 +86,7 @@ export async function payableBalanceAfterPendingC(
       ? ne(loanPaymentSubmissions.id, options.excludeSubmissionId)
       : sql`true`,
   );
-  const pendingRows = await db
+  const pendingRows = await client
     .select({
       total: sum(loanPaymentSubmissions.amount),
     })

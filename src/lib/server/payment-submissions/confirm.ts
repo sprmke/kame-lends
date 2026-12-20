@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
 import { db } from "$lib/server/db";
 import { loanInvestors, loanPaymentSubmissions } from "$lib/server/db/schema";
@@ -217,6 +217,7 @@ export async function confirmPaymentSubmission(input: {
       const { balanceC } = await payableBalanceAfterPendingC(existing.loanId, {
         paidDateKey: paidKey,
         excludeSubmissionId: existing.id,
+        client: tx,
       });
       if (confirmedC > balanceC) {
         throw new ConfirmRefusedError(
@@ -230,6 +231,7 @@ export async function confirmPaymentSubmission(input: {
           where: and(
             eq(loanInvestors.id, row.loanInvestorId),
             eq(loanInvestors.loanId, existing.loanId),
+            isNull(loanInvestors.deletedAt),
           ),
         });
         if (!allocation) {
@@ -244,16 +246,11 @@ export async function confirmPaymentSubmission(input: {
         if (!target.ok) {
           throw new ConfirmRefusedError(target.error);
         }
-        if (
-          row.interestPeriodId != null &&
-          target.loanInvestorId !== row.loanInvestorId
-        ) {
-          throw new ConfirmRefusedError(
-            "The selected interest period belongs to a different allocation.",
-          );
-        }
         await insertReceivedPaymentRow(tx, {
-          loanInvestorId: row.loanInvestorId,
+          loanInvestorId:
+            row.interestPeriodId == null
+              ? row.loanInvestorId
+              : target.loanInvestorId,
           interestPeriodId: row.interestPeriodId,
           amountPesos: centavosToPesos(row.amountC),
           receivedDate: existing.paidDate,

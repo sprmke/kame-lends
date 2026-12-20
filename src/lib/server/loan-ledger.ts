@@ -9,9 +9,10 @@ import { buildLoanLedger, type LoanLedger } from "$lib/money/ledger";
 
 export async function loadLoanLedger(
   loanId: number,
-  options: { today?: string } = {},
+  options: { today?: string; client?: Pick<typeof db, "query"> } = {},
 ): Promise<LoanLedger | null> {
-  const loan = await db.query.loans.findFirst({
+  const client = options.client ?? db;
+  const loan = await client.query.loans.findFirst({
     where: and(eq(loans.id, loanId), isNull(loans.deletedAt)),
     with: {
       loanInvestors: {
@@ -25,7 +26,7 @@ export async function loadLoanLedger(
     },
   });
   if (!loan) return null;
-  return buildLoanLedger(loan, options);
+  return buildLoanLedger(loan, { today: options.today });
 }
 
 /** Expected interest in centavos for one period, from the engine. */

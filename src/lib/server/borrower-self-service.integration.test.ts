@@ -38,6 +38,9 @@ describe("borrower self-service money paths", () => {
   let secondRequesterId = "";
   let linkedUserId = "";
   let secondInvestorId = 0;
+  let agentInvestorId = 0;
+  let agentAllocationId = 0;
+  let agentPeriodId = 0;
   let linkedBorrowerId = 0;
   let linkedRequestId = 0;
   let witnessRequestId = 0;
@@ -175,6 +178,16 @@ describe("borrower self-service money paths", () => {
       })
       .returning();
     secondInvestorId = secondInvestor.id;
+
+    const [agentInvestor] = await db
+      .insert(investors)
+      .values({
+        userId: ownerId,
+        name: "BSS Agent",
+        email: `bss-agent-${tag}@example.test`,
+      })
+      .returning();
+    agentInvestorId = agentInvestor.id;
 
     const [linkedBorrower] = await db
       .insert(borrowers)
@@ -354,19 +367,34 @@ describe("borrower self-service money paths", () => {
           isPaid: true,
           hasMultipleInterest: true,
         },
+        {
+          loanId: capLoanId,
+          investorId: agentInvestorId,
+          amount: "0",
+          interestRate: "1",
+          interestType: "rate",
+          sentDate: new Date("2026-01-15T00:00:00.000Z"),
+          isPaid: true,
+          hasMultipleInterest: true,
+        },
       ])
       .returning();
     smallAllocationId = capAllocations[0].id;
     largeAllocationId = capAllocations[1].id;
     siblingAllocationId = capAllocations[2].id;
+    agentAllocationId = capAllocations[3].id;
 
     const capPeriods = await db
       .insert(interestPeriods)
       .values(
-        [smallAllocationId, largeAllocationId].map((loanInvestorId) => ({
+        [
+          { loanInvestorId: smallAllocationId, rate: "5" },
+          { loanInvestorId: largeAllocationId, rate: "5" },
+          { loanInvestorId: agentAllocationId, rate: "1" },
+        ].map(({ loanInvestorId, rate }) => ({
           loanInvestorId,
           dueDate: new Date("2026-06-30T00:00:00.000Z"),
-          interestRate: "5",
+          interestRate: rate,
           interestType: "rate" as const,
           status: "Pending" as const,
         })),
@@ -374,6 +402,7 @@ describe("borrower self-service money paths", () => {
       .returning();
     smallPeriodId = capPeriods[0].id;
     largePeriodId = capPeriods[1].id;
+    agentPeriodId = capPeriods[2].id;
   });
 
   afterAll(async () => {
@@ -425,6 +454,7 @@ describe("borrower self-service money paths", () => {
       investorId,
       outsiderInvestorId,
       secondInvestorId,
+      agentInvestorId,
     ].filter((id) => id > 0);
     if (investorIds.length > 0) {
       await db.delete(investors).where(inArray(investors.id, investorIds));
@@ -673,7 +703,7 @@ describe("borrower self-service money paths", () => {
     expect(submission?.status).toBe("pending");
   });
 
-  it("confirm refuses a row whose period is on the same lender's other allocation", async () => {
+  it("confirm writes a period row onto the lender's allocation that owns the period", async () => {
     const pendingId = await createSubmission(capLoanId, "50");
     const result = await confirmPaymentSubmission({
       submissionId: pendingId,
@@ -689,8 +719,31 @@ describe("borrower self-service money paths", () => {
         ],
       },
     });
-    expect(result).toMatchObject({ ok: false, status: 400 });
-    expect(await paymentsFromSubmission(pendingId)).toHaveLength(0);
+    expect(result.ok).toBe(true);
+    const written = await paymentsFromSubmission(pendingId);
+    expect(
+      written.map((row) => [row.loanInvestorId, row.interestPeriodId]),
+    ).toEqual([[smallAllocationId, smallPeriodId]]);
+  });
+
+  it("confirm accepts interest for a zero-capital agent", async () => {
+    const pendingId = await createSubmission(capLoanId, "500");
+    const result = await confirmPaymentSubmission({
+      submissionId: pendingId,
+      ownerUserId: ownerId,
+      body: {
+        version: 1,
+        split: [
+          {
+            loanInvestorId: agentAllocationId,
+            amount: 500,
+            interestPeriodId: agentPeriodId,
+          },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(await paymentsFromSubmission(pendingId)).toHaveLength(1);
   });
 
   it("confirm ignores soft-deleted payments in the lender's balance", async () => {

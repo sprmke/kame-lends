@@ -1,7 +1,7 @@
 /**
  * Resolve or create borrower/witness contacts in the target workspace on approval.
  */
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import { borrowers, users, witnesses } from "$lib/server/db/schema";
 import { normalizeEmail } from "$lib/loan-signing";
@@ -58,7 +58,13 @@ export async function resolveBorrowerContact(
       .update(borrowers)
       .set({ borrowerUserId: input.requesterUserId, updatedAt: new Date() })
       .where(
-        and(eq(borrowers.id, byEmail.id), isNull(borrowers.borrowerUserId)),
+        and(
+          eq(borrowers.id, byEmail.id),
+          or(
+            isNull(borrowers.borrowerUserId),
+            eq(borrowers.borrowerUserId, input.requesterUserId),
+          ),
+        ),
       )
       .returning();
     if (claimed.length === 0) {

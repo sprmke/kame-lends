@@ -1,6 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
-import { calculateTotalAmount } from "$lib/calculations";
 import { toLocalDateString } from "$lib/date-utils";
 import { centavosToPesos, toCentavos } from "$lib/money/centavos";
 import { parseOptionalPaymentNotes } from "$lib/payment-notes";
@@ -48,9 +47,10 @@ export type PaymentCapCheck =
   { ok: true; loanInvestorId: number } | { ok: false; error: string };
 
 /**
- * Checks one payment row against the lender's remaining balance on the loan
- * and, when a period is given, that the period belongs to this lender on this
- * loan and has interest left. Returns the allocation the payment belongs to.
+ * Checks one payment row against the lender's remaining balance in the loan
+ * ledger and, when a period is given, that the period is on this lender's
+ * schedule for this loan and has interest left. Returns the allocation the
+ * payment belongs to: the period's allocation, else the lender's first one.
  */
 export async function checkReceivedPaymentCaps(
   client: DbWrite,
@@ -61,47 +61,39 @@ export async function checkReceivedPaymentCaps(
     amount: number;
   },
 ): Promise<PaymentCapCheck> {
-  const lenderPayments = await client.query.loanInvestors.findMany({
+  const allocations = await client.query.loanInvestors.findMany({
     where: and(
       eq(loanInvestors.loanId, input.loanId),
       eq(loanInvestors.investorId, input.investorId),
       isNull(loanInvestors.deletedAt),
     ),
-    with: {
-      interestPeriods: true,
-      receivedPayments: { where: isNull(receivedPayments.deletedAt) },
-    },
+    with: { interestPeriods: true },
   });
-  if (!lenderPayments.length) {
+  const ledger = await loadLoanLedger(input.loanId, { client });
+  const lender = ledger?.investors.find(
+    (investor) => investor.investorId === input.investorId,
+  );
+  if (!allocations.length || !ledger || !lender) {
     return {
       ok: false,
       error: "The selected lender is not assigned to this loan.",
     };
   }
 
-  const totalDue = calculateTotalAmount(lenderPayments);
-  const totalReceived = lenderPayments
-    .flatMap((payment) => payment.receivedPayments)
-    .reduce(
-      (sum, payment) => sum + (Number.parseFloat(payment.amount) || 0),
-      0,
-    );
-  if (
-    toCentavos(totalReceived) + toCentavos(input.amount) >
-    toCentavos(totalDue) + AMOUNT_TOLERANCE_CENTAVOS
-  ) {
+  const amountC = toCentavos(input.amount);
+  if (amountC > lender.balanceC + AMOUNT_TOLERANCE_CENTAVOS) {
     return {
       ok: false,
-      error: `This exceeds the lender's remaining balance (${Math.max(0, totalDue - totalReceived).toFixed(2)}).`,
+      error: `This exceeds the lender's remaining balance (${centavosToPesos(Math.max(0, lender.balanceC)).toFixed(2)}).`,
     };
   }
 
   if (input.interestPeriodId === null) {
-    return { ok: true, loanInvestorId: lenderPayments[0].id };
+    return { ok: true, loanInvestorId: allocations[0].id };
   }
 
-  const period = lenderPayments
-    .flatMap((payment) => payment.interestPeriods)
+  const period = allocations
+    .flatMap((allocation) => allocation.interestPeriods)
     .find((item) => item.id === input.interestPeriodId);
   if (!period) {
     return {
@@ -120,13 +112,10 @@ export async function checkReceivedPaymentCaps(
     (sum, payment) => sum + (Number.parseFloat(payment.amount) || 0),
     0,
   );
-  const ledger = await loadLoanLedger(input.loanId);
-  const periodDue = ledger
-    ? centavosToPesos(expectedInterestC(ledger, period.id) ?? 0)
-    : 0;
+  const periodDue = centavosToPesos(expectedInterestC(ledger, period.id) ?? 0);
 
   if (
-    toCentavos(paidForPeriod) + toCentavos(input.amount) >
+    toCentavos(paidForPeriod) + amountC >
     toCentavos(periodDue) + AMOUNT_TOLERANCE_CENTAVOS
   ) {
     return {
