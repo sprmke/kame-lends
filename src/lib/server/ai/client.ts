@@ -7,7 +7,9 @@ import { buildCacheKey, getCachedResult, setCachedResult } from "./cache";
 import {
   getDailyCallLimit,
   getDisabledFeatures,
+  getConfiguredProviders,
   isAiConfigured,
+  isAssistantConfigured,
   isAiKillSwitchOn,
   isResponseCacheEnabled,
 } from "./config";
@@ -57,7 +59,10 @@ const defaultDeps: ClientDeps = { callModel };
 
 /** Throws `disabled` / `not_configured` when the feature cannot run right now. */
 export function assertFeatureEnabled(feature: AiFeature): void {
-  if (!isAiConfigured()) {
+  // The assistant tool loop only speaks Gemini; Claude or OpenAI keys alone do not run it.
+  const configured =
+    feature === "assistant_chat" ? isAssistantConfigured() : isAiConfigured();
+  if (!configured) {
     throw new AiGatewayError("not_configured", "No AI provider keys");
   }
   if (isAiKillSwitchOn() || getDisabledFeatures().has(feature)) {
@@ -129,7 +134,7 @@ export async function generateStructured<Ctx, T>(
       ? buildCacheKey([
           userId,
           `${prompt.id}@${prompt.version}`,
-          route.geminiModel,
+          ...route.chain.map((step) => step.model),
           ...options.cacheInput,
         ])
       : null;
@@ -166,49 +171,101 @@ export async function generateStructured<Ctx, T>(
   const system = prompt.build(options.promptContext);
   const startedAt = Date.now();
   let usage: TransportUsage = { inputTokens: 0, outputTokens: 0 };
+  let costUsd = 0;
   let last: TransportResult | null = null;
+  const onWastedUsage = (provider: AiProvider, wasted: TransportUsage) => {
+    usage = addUsage(usage, wasted);
+    costUsd += estimateCostUsd(route, provider, wasted);
+  };
+
+  /** Providers whose reply was still invalid after the repair call. */
+  const failed: AiProvider[] = [];
+  let issues = "";
+  const configured = new Set(getConfiguredProviders());
+  const providersLeft = () =>
+    route.chain.some(
+      (step) =>
+        configured.has(step.provider) && !failed.includes(step.provider),
+    );
+  /** One absolute deadline: every call, repairs included, gets only what is left. */
+  const remainingMs = () => route.deadlineMs - (Date.now() - startedAt);
 
   try {
-    const first = await deps.callModel({
-      route,
-      system,
-      parts: options.parts,
-      responseSchema: options.responseSchema,
-    });
-    last = first;
-    usage = addUsage(usage, first.usage);
-    let result = validate(schema, first.text);
+    let accepted: { data: T; answer: TransportResult } | null = null;
 
-    if (!result.ok) {
-      const repair = await deps.callModel({
+    // Each round fails at least one provider, so the chain bounds the loop.
+    while (!accepted && providersLeft()) {
+      if (last && remainingMs() <= 1_000) break;
+      const request = {
         route,
         system,
-        parts: [
-          ...options.parts,
-          {
-            type: "text",
-            text: `Your previous reply did not match the required JSON schema (${result.issues}). Reply again with only the corrected JSON object.`,
-          },
-        ],
         responseSchema: options.responseSchema,
+        onWastedUsage,
+      };
+
+      const first = await deps.callModel({
+        ...request,
+        parts: options.parts,
+        skipProviders: [...failed],
+        deadlineMs: remainingMs(),
       });
-      last = repair;
-      usage = addUsage(usage, repair.usage);
-      result = validate(schema, repair.text);
+      last = first;
+      usage = addUsage(usage, first.usage);
+      costUsd += estimateCostUsd(route, first.provider, first.usage);
+      let result = validate(schema, first.text);
+      let answer = first;
+
+      if (!result.ok) {
+        issues = result.issues;
+        failed.push(first.provider);
+        // The repair goes back to the provider that wrote the invalid reply.
+        const repairSkips = route.chain
+          .map((step) => step.provider)
+          .filter((provider) => provider !== first.provider);
+        if (remainingMs() > 1_000) {
+          try {
+            const repair = await deps.callModel({
+              ...request,
+              parts: [
+                ...options.parts,
+                {
+                  type: "text",
+                  text: `Your previous reply did not match the required JSON schema (${issues}). Reply again with only the corrected JSON object.`,
+                },
+              ],
+              skipProviders: repairSkips,
+              deadlineMs: remainingMs(),
+            });
+            last = repair;
+            answer = repair;
+            usage = addUsage(usage, repair.usage);
+            costUsd += estimateCostUsd(route, repair.provider, repair.usage);
+            result = validate(schema, repair.text);
+            if (!result.ok) issues = result.issues;
+          } catch (error) {
+            // The provider failed on the repair; the next one still gets its turn.
+            if (!isAiGatewayError(error)) throw error;
+          }
+        }
+      }
+
+      if (result.ok) accepted = { data: result.data, answer };
     }
 
-    if (!result.ok) {
-      throw new AiGatewayError("invalid_output", result.issues, {
-        provider: last.provider,
+    if (!accepted) {
+      throw new AiGatewayError("invalid_output", issues, {
+        provider: last?.provider ?? undefined,
       });
     }
+    const { data, answer } = accepted;
+    last = answer;
 
     await recordAiUsage({
       ...base,
       provider: last.provider,
       model: last.model,
       ...usage,
-      estCostUsd: estimateCostUsd(route, last.provider, usage),
+      estCostUsd: costUsd,
       latencyMs: Date.now() - startedAt,
       status: "success",
       errorCode: null,
@@ -217,11 +274,11 @@ export async function generateStructured<Ctx, T>(
     });
 
     if (cacheKey) {
-      await setCachedResult(userId, cacheKey, feature, result.data);
+      await setCachedResult(userId, cacheKey, feature, data);
     }
 
     return {
-      data: result.data,
+      data,
       provider: last.provider,
       model: last.model,
       cacheHit: false,
@@ -237,7 +294,7 @@ export async function generateStructured<Ctx, T>(
       provider,
       model: last?.model ?? null,
       ...usage,
-      estCostUsd: provider ? estimateCostUsd(route, provider, usage) : 0,
+      estCostUsd: costUsd,
       latencyMs: Date.now() - startedAt,
       status: "error",
       errorCode: gatewayError.code,

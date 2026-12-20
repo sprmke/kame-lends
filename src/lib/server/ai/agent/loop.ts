@@ -10,7 +10,7 @@ import {
   type GeminiPart,
   type ToolTransportResult,
 } from "../transport";
-import { resolveFeatureRoute } from "../features";
+import { modelFor, resolveFeatureRoute } from "../features";
 import type {
   AssistantPhase,
   Fact,
@@ -154,7 +154,7 @@ export async function runAssistantLoop(
   let exhausted = false;
   let finishReason: string | null = null;
   let provider = "gemini";
-  let model = route.geminiModel;
+  let model = modelFor(route, "gemini");
   let rounds = 0;
 
   for (let round = 1; round <= options.maxRounds; round += 1) {

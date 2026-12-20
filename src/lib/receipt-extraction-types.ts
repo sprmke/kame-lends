@@ -66,7 +66,7 @@ export const receiptExtractedDataSchema = z.object({
   amount: z.number().positive().nullable(),
   transactionDate: isoDate.nullable(),
   referenceNumber: z.string().max(100).nullable(),
-  provider: z.enum(["gemini", "groq"]).nullable(),
+  provider: z.enum(["anthropic", "openai", "gemini", "groq"]).nullable(),
   transactions: z.array(receiptTransactionSchema).max(20).optional(),
 });
 

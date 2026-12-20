@@ -6,6 +6,8 @@ vi.mock("$lib/server/read-env", () => ({
 
 import {
   getAiStatus,
+  getConfiguredProviders,
+  isAssistantConfigured,
   getAssistantLimits,
   getAssistantRollout,
   getDailyCallLimit,
@@ -19,6 +21,8 @@ const MANAGED = [
   "GEMINI_API_KEY",
   "GEMINI_API_KEYS",
   "GROQ_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "OPENAI_API_KEY",
   "AI_ENABLED",
   "AI_DISABLED_FEATURES",
   "AI_DISABLED_TOOLS",
@@ -108,6 +112,51 @@ describe("AI status and kill switches", () => {
     expect(getDisabledTools()).toEqual(
       new Set(["get_data_health", "simulate_interest"]),
     );
+  });
+});
+
+describe("configured providers", () => {
+  const keyed = {
+    ANTHROPIC_API_KEY: "a",
+    OPENAI_API_KEY: "o",
+    GEMINI_API_KEYS: "g1,g2",
+    GROQ_API_KEY: "q",
+  };
+
+  it("has none with no keys", () => {
+    expect(getConfiguredProviders()).toEqual([]);
+  });
+
+  it.each([
+    [["GEMINI_API_KEYS"], ["gemini"]],
+    [["ANTHROPIC_API_KEY"], ["anthropic"]],
+    [
+      ["OPENAI_API_KEY", "GROQ_API_KEY"],
+      ["openai", "groq"],
+    ],
+    [
+      ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEYS"],
+      ["anthropic", "openai", "gemini"],
+    ],
+  ] as const)(
+    "lists only providers whose key is set: %j",
+    (names, expected) => {
+      for (const name of names) {
+        process.env[name] = keyed[name as keyof typeof keyed];
+      }
+      expect(getConfiguredProviders()).toEqual(expected);
+    },
+  );
+
+  it("turns receipts on with only a Claude or OpenAI key, assistant stays Gemini-only", () => {
+    process.env.ANTHROPIC_API_KEY = "a";
+    expect(getAiStatus("admin")).toMatchObject({
+      enabled: true,
+      features: { receipt_extraction: true, assistant_chat: false },
+    });
+    expect(isAssistantConfigured()).toBe(false);
+    process.env.GEMINI_API_KEY = "g";
+    expect(getAiStatus("admin").features.assistant_chat).toBe(true);
   });
 });
 

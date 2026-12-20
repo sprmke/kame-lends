@@ -1,27 +1,61 @@
 /**
- * The only module that talks to AI providers over HTTP (enforced by
+ * The only module that names AI provider hosts (enforced by
  * `scripts/check-ai-gateway.mjs`). Owns key rotation, per-attempt timeouts,
- * jittered retries, and the Gemini → Groq fallback. Feature code calls
- * `generateStructured` in `client.ts`, never this file directly.
+ * jittered retries, the provider chain with failover, and the credit breaker.
+ * Request and reply shapes for Claude and OpenAI live in `transport-anthropic.ts`
+ * and `transport-openai.ts`. Feature code calls `generateStructured` in
+ * `client.ts`, never this file directly.
  */
-import { getGeminiApiKeys, getGroqApiKey } from "./config";
+import { AttemptError, toNumber, type FailureKind } from "./attempt-error";
+import {
+  getAnthropicApiKey,
+  getGeminiApiKeys,
+  getGroqApiKey,
+  getOpenAiApiKey,
+} from "./config";
 import { AiGatewayError, type AiErrorCode } from "./errors";
-import type { AiFeatureRoute, AiProvider } from "./features";
+import {
+  modelFor,
+  type AiFeatureRoute,
+  type AiProvider,
+  type ChainStep,
+} from "./features";
+import { anthropicCall, parseAnthropicReply } from "./transport-anthropic";
+import { chatContent, openAiCall, parseChatReply } from "./transport-openai";
 
+const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
+const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_IMAGE_MIME_TYPES = new Set([
+/** Images Claude, OpenAI and Groq read. Gemini also takes HEIC and PDF. */
+const CHAT_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/gif",
   "image/webp",
 ]);
 
-const ATTEMPTS_PER_KEY = 2;
+const ATTEMPTS_PER_KEY: Record<AiProvider, number> = {
+  anthropic: 1,
+  openai: 1,
+  gemini: 2,
+  groq: 2,
+};
 const BASE_BACKOFF_MS = 400;
 const MAX_BACKOFF_MS = 4_000;
-/** Whole-call budget so a request never outlives the serverless function. */
-const DEFAULT_DEADLINE_MS = 55_000;
+/**
+ * Claude and OpenAI request shapes are model-specific, so a 4xx from them (bad
+ * request, retired model) moves on to the next provider. Gemini and Groq are
+ * the last resorts: a 4xx there means the input itself is wrong.
+ */
+const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
+/**
+ * Time each later provider keeps when an earlier one is slow: the 5 s slot it
+ * needs to answer plus 1 s margin (an attempt is refused under 1 s left).
+ */
+export const LATER_PROVIDER_RESERVE_MS = 6_000;
+/** How long a provider that ran out of credits is skipped (per server instance). */
+export const CREDIT_BREAKER_WINDOW_MS = 10 * 60_000;
 
 export type AiPart =
   | { type: "text"; text: string }
@@ -34,6 +68,16 @@ export interface TransportRequest {
   /** Gemini `responseSchema` (OpenAPI subset). Groq gets JSON mode only. */
   responseSchema?: Record<string, unknown>;
   deadlineMs?: number;
+  /**
+   * Providers whose reply already failed validation (and its repair). They are
+   * left out; once none are left the call throws `invalid_output`.
+   */
+  skipProviders?: readonly AiProvider[];
+  /**
+   * Called for every attempt that was billed but returned an unusable (empty)
+   * reply, so the caller can meter tokens that never became a result.
+   */
+  onWastedUsage?: (provider: AiProvider, usage: TransportUsage) => void;
 }
 
 export interface TransportUsage {
@@ -48,34 +92,6 @@ export interface TransportResult {
   usage: TransportUsage;
   latencyMs: number;
   fallbackUsed: boolean;
-}
-
-type FailureKind =
-  | "auth"
-  | "bad_request"
-  | "rate_limited"
-  | "timeout"
-  | "network"
-  | "server"
-  | "empty";
-
-class AttemptError extends Error {
-  constructor(
-    readonly kind: FailureKind,
-    readonly status: number | null = null,
-    readonly retryAfter: string | null = null,
-  ) {
-    super(kind);
-  }
-
-  get retryable(): boolean {
-    return (
-      this.kind === "rate_limited" ||
-      this.kind === "timeout" ||
-      this.kind === "network" ||
-      this.kind === "server"
-    );
-  }
 }
 
 export interface TransportDeps {
@@ -106,26 +122,76 @@ export function backoffDelayMs(
   return Math.min(exp + Math.floor(random() * BASE_BACKOFF_MS), MAX_BACKOFF_MS);
 }
 
-function classifyStatus(status: number, message: string): FailureKind {
+interface ProviderErrorBody {
+  message: string;
+  type: string;
+  code: string;
+}
+
+function readErrorBody(body: unknown): ProviderErrorBody {
+  const error = (
+    body as {
+      error?: { message?: unknown; type?: unknown; code?: unknown };
+    } | null
+  )?.error;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    message: text(error?.message),
+    type: text(error?.type),
+    code: text(error?.code),
+  };
+}
+
+/** Anthropic reports spent credits as a 400 (or 402); OpenAI as `insufficient_quota`. */
+function isCreditsExhausted(
+  provider: AiProvider,
+  status: number,
+  error: ProviderErrorBody,
+): boolean {
+  if (provider === "anthropic") {
+    return (
+      status === 402 ||
+      error.type === "billing_error" ||
+      (status === 400 && /credit balance is too low/i.test(error.message))
+    );
+  }
+  if (provider === "openai") {
+    return (
+      error.code === "insufficient_quota" || error.type === "insufficient_quota"
+    );
+  }
+  return false;
+}
+
+function classifyStatus(
+  provider: AiProvider,
+  status: number,
+  body: unknown,
+): FailureKind {
+  const error = readErrorBody(body);
+  if (isCreditsExhausted(provider, status, error)) return "credits";
   if (status === 429) return "rate_limited";
   if (status === 401 || status === 403) return "auth";
   // Gemini reports a bad or expired key as 400 API_KEY_INVALID — rotate keys.
-  if (status === 400 && /api[_ ]?key/i.test(message)) return "auth";
+  if (status === 400 && /api[_ ]?key/i.test(error.message)) return "auth";
   if (status >= 400 && status < 500) return "bad_request";
   return "server";
 }
 
-function providerErrorMessage(body: unknown): string {
-  const error = (body as { error?: { message?: unknown } } | null)?.error;
-  return typeof error?.message === "string" ? error.message : "";
-}
+const keyCursor: Record<AiProvider, number> = {
+  anthropic: 0,
+  openai: 0,
+  gemini: 0,
+  groq: 0,
+};
+const breakerOpenUntil = new Map<AiProvider, number>();
 
-const keyCursor: Record<AiProvider, number> = { gemini: 0, groq: 0 };
-
-/** Test-only. */
+/** Test-only: key rotation and the credit breaker. */
 export function resetKeyRotationForTests(): void {
-  keyCursor.gemini = 0;
-  keyCursor.groq = 0;
+  for (const provider of Object.keys(keyCursor) as AiProvider[]) {
+    keyCursor[provider] = 0;
+  }
+  breakerOpenUntil.clear();
 }
 
 /** Round-robin start key per isolate so free-tier load spreads across projects. */
@@ -135,13 +201,14 @@ function nextKeyStartIndex(provider: AiProvider, keyCount: number): number {
   return start;
 }
 
-interface HttpCall {
+export interface HttpCall {
   url: string;
   headers: Record<string, string>;
   body: string;
 }
 
 async function attemptJson(
+  provider: AiProvider,
   call: HttpCall,
   timeoutMs: number,
   deps: TransportDeps,
@@ -166,7 +233,7 @@ async function attemptJson(
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     throw new AttemptError(
-      classifyStatus(response.status, providerErrorMessage(body)),
+      classifyStatus(provider, response.status, body),
       response.status,
       response.headers?.get?.("retry-after") ?? null,
     );
@@ -183,19 +250,25 @@ async function withRetries<T>(
   keys: string[],
   build: (key: string) => HttpCall,
   parse: (body: unknown) => T,
-  options: { timeoutMs: number; deadline: number },
+  options: {
+    timeoutMs: number;
+    deadline: number;
+    onWastedUsage?: (usage: TransportUsage) => void;
+  },
   deps: TransportDeps,
 ): Promise<T> {
   const start = nextKeyStartIndex(provider, keys.length);
+  const attempts = ATTEMPTS_PER_KEY[provider];
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
     const key = keys[(start + k) % keys.length];
-    for (let attempt = 0; attempt < ATTEMPTS_PER_KEY; attempt += 1) {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       const remaining = options.deadline - deps.now();
       if (remaining <= 1_000) throw new AttemptError("timeout");
       try {
         const body = await attemptJson(
+          provider,
           build(key),
           Math.min(options.timeoutMs, remaining),
           deps,
@@ -204,10 +277,10 @@ async function withRetries<T>(
       } catch (error) {
         lastError =
           error instanceof AttemptError ? error : new AttemptError("server");
+        if (lastError.usage) options.onWastedUsage?.(lastError.usage);
         if (lastError.kind === "bad_request") throw lastError;
-        if (lastError.kind === "auth" || lastError.kind === "empty") break;
         if (!lastError.retryable) break;
-        if (attempt < ATTEMPTS_PER_KEY - 1) {
+        if (attempt < attempts - 1) {
           await deps.sleep(
             backoffDelayMs(attempt, lastError.retryAfter, deps.random),
           );
@@ -216,10 +289,6 @@ async function withRetries<T>(
     }
   }
   throw lastError;
-}
-
-function toNumber(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 interface ParsedReply {
@@ -240,49 +309,34 @@ function parseGeminiReply(body: unknown): ParsedReply {
     .map((part) => part.text as string)
     .join("")
     .trim();
-  if (!text) throw new AttemptError("empty");
   const meta = typed?.usageMetadata ?? {};
-  return {
-    text,
-    usage: {
-      inputTokens: toNumber(meta.promptTokenCount),
-      outputTokens:
-        toNumber(meta.candidatesTokenCount) + toNumber(meta.thoughtsTokenCount),
-    },
+  const usage = {
+    inputTokens: toNumber(meta.promptTokenCount),
+    outputTokens:
+      toNumber(meta.candidatesTokenCount) + toNumber(meta.thoughtsTokenCount),
   };
-}
-
-function parseGroqReply(body: unknown): ParsedReply {
-  const typed = body as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-    usage?: Record<string, unknown>;
-  } | null;
-  const content = typed?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new AttemptError("empty");
-  }
-  return {
-    text: content.trim(),
-    usage: {
-      inputTokens: toNumber(typed?.usage?.prompt_tokens),
-      outputTokens: toNumber(typed?.usage?.completion_tokens),
-    },
-  };
+  if (!text) throw new AttemptError("empty", null, null, usage);
+  return { text, usage };
 }
 
 /** Gemini 2.5 uses a token budget; Gemini 3 uses a reasoning level. */
 export function thinkingConfigFor(
   route: AiFeatureRoute,
+  model: string = modelFor(route, "gemini"),
 ): Record<string, unknown> {
-  return /^gemini-2\.5/.test(route.geminiModel)
+  return /^gemini-2\.5/.test(model)
     ? { thinkingBudget: route.thinkingBudget }
     : { thinkingLevel: route.thinkingLevel };
 }
 
-function geminiCall(key: string, request: TransportRequest): HttpCall {
+function geminiCall(
+  key: string,
+  model: string,
+  request: TransportRequest,
+): HttpCall {
   const { route } = request;
   return {
-    url: `${GEMINI_API_BASE}/models/${route.geminiModel}:generateContent`,
+    url: `${GEMINI_API_BASE}/models/${model}:generateContent`,
     headers: { "x-goog-api-key": key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: request.system }] },
@@ -303,45 +357,41 @@ function geminiCall(key: string, request: TransportRequest): HttpCall {
         ...(request.responseSchema
           ? { responseSchema: request.responseSchema }
           : {}),
-        thinkingConfig: thinkingConfigFor(route),
+        thinkingConfig: thinkingConfigFor(route, model),
       },
     }),
   };
 }
 
-function groqCall(key: string, request: TransportRequest): HttpCall {
+function groqCall(
+  key: string,
+  model: string,
+  request: TransportRequest,
+): HttpCall {
   const { route } = request;
   return {
     url: GROQ_CHAT_URL,
     headers: { Authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: route.groqModel,
+      model,
       temperature: route.temperature,
       max_tokens: route.maxOutputTokens,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: request.system },
-        {
-          role: "user",
-          content: request.parts.map((part) =>
-            part.type === "text"
-              ? { type: "text", text: part.text }
-              : {
-                  type: "image_url",
-                  image_url: {
-                    url: `data:${part.mimeType};base64,${part.base64}`,
-                  },
-                },
-          ),
-        },
+        { role: "user", content: chatContent(request.parts) },
       ],
     }),
   };
 }
 
-function canUseGroq(request: TransportRequest): boolean {
-  return request.parts.every(
-    (part) => part.type === "text" || GROQ_IMAGE_MIME_TYPES.has(part.mimeType),
+function canRead(provider: AiProvider, request: TransportRequest): boolean {
+  return (
+    provider === "gemini" ||
+    request.parts.every(
+      (part) =>
+        part.type === "text" || CHAT_IMAGE_MIME_TYPES.has(part.mimeType),
+    )
   );
 }
 
@@ -361,71 +411,143 @@ function toGatewayError(
   });
 }
 
-/** Gemini first (all keys), then Groq when the route allows it and the input is supported. */
+interface ProviderPlan {
+  step: ChainStep;
+  keys: string[];
+  call: (key: string) => HttpCall;
+  parse: (body: unknown) => ParsedReply;
+}
+
+/** The step as a runnable plan, or `null` when its key is missing or it cannot read the input. */
+function planFor(
+  step: ChainStep,
+  request: TransportRequest,
+): ProviderPlan | null {
+  if (!canRead(step.provider, request)) return null;
+  const { model } = step;
+  switch (step.provider) {
+    case "anthropic": {
+      const key = getAnthropicApiKey();
+      return key
+        ? {
+            step,
+            keys: [key],
+            call: (k) =>
+              anthropicCall(ANTHROPIC_MESSAGES_URL, k, model, request),
+            parse: parseAnthropicReply,
+          }
+        : null;
+    }
+    case "openai": {
+      const key = getOpenAiApiKey();
+      return key
+        ? {
+            step,
+            keys: [key],
+            call: (k) => openAiCall(OPENAI_CHAT_URL, k, model, request),
+            parse: parseChatReply,
+          }
+        : null;
+    }
+    case "gemini": {
+      const keys = getGeminiApiKeys();
+      return keys.length > 0
+        ? {
+            step,
+            keys,
+            call: (k) => geminiCall(k, model, request),
+            parse: parseGeminiReply,
+          }
+        : null;
+    }
+    case "groq": {
+      const key = getGroqApiKey();
+      return key
+        ? {
+            step,
+            keys: [key],
+            call: (k) => groqCall(k, model, request),
+            parse: parseChatReply,
+          }
+        : null;
+    }
+  }
+}
+
+/**
+ * Tries the route's chain in order. A provider that returns a credit or quota
+ * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure moves on to the
+ * next provider, except a Gemini or Groq 4xx, which stops the chain. One
+ * deadline covers every provider.
+ */
 export async function callModel(
   request: TransportRequest,
   deps: TransportDeps = defaultDeps,
 ): Promise<TransportResult> {
-  const geminiKeys = getGeminiApiKeys();
-  const groqKey = getGroqApiKey();
-  const groqAllowed =
-    request.route.groqFallback && Boolean(groqKey) && canUseGroq(request);
-
-  if (geminiKeys.length === 0 && !groqAllowed) {
+  const configured = request.route.chain.flatMap((step) => {
+    const plan = planFor(step, request);
+    return plan ? [plan] : [];
+  });
+  if (configured.length === 0) {
     throw new AiGatewayError(
       "not_configured",
       "No AI provider keys configured",
     );
   }
-
-  const startedAt = deps.now();
-  const deadline = startedAt + (request.deadlineMs ?? DEFAULT_DEADLINE_MS);
-  const options = { timeoutMs: request.route.timeoutMs, deadline };
-  let lastFailure: { error: AttemptError; provider: AiProvider } | null = null;
-
-  if (geminiKeys.length > 0) {
-    try {
-      const reply = await withRetries(
-        "gemini",
-        geminiKeys,
-        (key) => geminiCall(key, request),
-        parseGeminiReply,
-        options,
-        deps,
-      );
-      return {
-        ...reply,
-        provider: "gemini",
-        model: request.route.geminiModel,
-        latencyMs: deps.now() - startedAt,
-        fallbackUsed: false,
-      };
-    } catch (error) {
-      if (!(error instanceof AttemptError)) throw error;
-      lastFailure = { error, provider: "gemini" };
-    }
+  const skipped = new Set(request.skipProviders);
+  const plans = configured.filter((plan) => !skipped.has(plan.step.provider));
+  if (plans.length === 0) {
+    throw new AiGatewayError(
+      "invalid_output",
+      "Every provider returned invalid output",
+    );
   }
 
-  if (groqAllowed && groqKey) {
+  const startedAt = deps.now();
+  const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
+  const open = plans.filter(
+    (plan) => (breakerOpenUntil.get(plan.step.provider) ?? 0) <= startedAt,
+  );
+  const runnable = open.length > 0 ? open : plans;
+  let lastFailure: { error: AttemptError; provider: AiProvider } | null = null;
+
+  for (const [index, plan] of runnable.entries()) {
+    const { provider, model } = plan.step;
+    const now = deps.now();
+    const laterProviders = runnable.length - 1 - index;
+    const options = {
+      timeoutMs: request.route.timeoutMs,
+      // A slow provider cannot spend the time the later ones need.
+      deadline: Math.max(
+        deadline - laterProviders * LATER_PROVIDER_RESERVE_MS,
+        Math.min(deadline, now + LATER_PROVIDER_RESERVE_MS),
+      ),
+      onWastedUsage: (usage: TransportUsage) =>
+        request.onWastedUsage?.(provider, usage),
+    };
     try {
       const reply = await withRetries(
-        "groq",
-        [groqKey],
-        (key) => groqCall(key, request),
-        parseGroqReply,
+        provider,
+        plan.keys,
+        plan.call,
+        plan.parse,
         options,
         deps,
       );
       return {
         ...reply,
-        provider: "groq",
-        model: request.route.groqModel,
+        provider,
+        model,
         latencyMs: deps.now() - startedAt,
-        fallbackUsed: geminiKeys.length > 0,
+        fallbackUsed: plan !== configured[0],
       };
     } catch (error) {
       if (!(error instanceof AttemptError)) throw error;
-      lastFailure = { error, provider: "groq" };
+      lastFailure = { error, provider };
+      if (error.kind === "credits") {
+        breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
+      }
+      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
     }
   }
 
@@ -581,7 +703,7 @@ function toolCall(
 ): HttpCall {
   const suffix = stream ? ":streamGenerateContent?alt=sse" : ":generateContent";
   return {
-    url: `${GEMINI_API_BASE}/models/${request.route.geminiModel}${suffix}`,
+    url: `${GEMINI_API_BASE}/models/${modelFor(request.route, "gemini")}${suffix}`,
     headers: { "x-goog-api-key": key },
     body: JSON.stringify(toolBody(request)),
   };
@@ -604,13 +726,13 @@ export async function callModelWithTools(
     throw new AiGatewayError("not_configured", "No Gemini key configured");
   }
   const startedAt = deps.now();
-  const deadline = startedAt + (request.deadlineMs ?? DEFAULT_DEADLINE_MS);
+  const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
   const start = nextKeyStartIndex("gemini", keys.length);
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
     const key = keys[(start + k) % keys.length];
-    for (let attempt = 0; attempt < ATTEMPTS_PER_KEY; attempt += 1) {
+    for (let attempt = 0; attempt < ATTEMPTS_PER_KEY.gemini; attempt += 1) {
       const remaining = deadline - deps.now();
       if (remaining <= 1_000) throw new AttemptError("timeout");
       if (request.signal?.aborted) {
@@ -618,6 +740,7 @@ export async function callModelWithTools(
       }
       try {
         const body = await attemptJson(
+          "gemini",
           toolCall(key, request),
           Math.min(request.route.timeoutMs, remaining),
           deps,
@@ -626,7 +749,7 @@ export async function callModelWithTools(
         const result = toToolResult(
           body,
           "gemini",
-          request.route.geminiModel,
+          modelFor(request.route, "gemini"),
           deps.now() - startedAt,
         );
         if (toolFailed(result)) throw new AttemptError("empty");
@@ -642,7 +765,7 @@ export async function callModelWithTools(
         }
         if (lastError.kind === "auth" || lastError.kind === "empty") break;
         if (!lastError.retryable) break;
-        if (attempt < ATTEMPTS_PER_KEY - 1) {
+        if (attempt < ATTEMPTS_PER_KEY.gemini - 1) {
           await deps.sleep(
             backoffDelayMs(attempt, lastError.retryAfter, deps.random),
           );
@@ -703,7 +826,7 @@ export async function streamModelWithTools(
     throw new AiGatewayError("not_configured", "No Gemini key configured");
   }
   const startedAt = deps.now();
-  const deadline = startedAt + (request.deadlineMs ?? DEFAULT_DEADLINE_MS);
+  const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
   const start = nextKeyStartIndex("gemini", keys.length);
   let lastError: AttemptError = new AttemptError("server");
 
@@ -743,7 +866,7 @@ export async function streamModelWithTools(
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       lastError = new AttemptError(
-        classifyStatus(response.status, providerErrorMessage(body)),
+        classifyStatus("gemini", response.status, body),
         response.status,
         response.headers?.get?.("retry-after") ?? null,
       );
@@ -830,7 +953,7 @@ export async function streamModelWithTools(
       parts,
       text,
       provider: "gemini",
-      model: request.route.geminiModel,
+      model: modelFor(request.route, "gemini"),
       usage,
       latencyMs: deps.now() - startedAt,
       finishReason,

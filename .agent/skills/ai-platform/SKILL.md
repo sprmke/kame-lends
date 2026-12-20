@@ -1,6 +1,6 @@
 ---
 name: ai-platform
-description: AI gateway for Kame Lends — Gemini/Groq via src/lib/server/ai (generateStructured, runAgentTurn), prompts, usage log, kill switch, receipt scanning, assistant. Use when adding or changing any AI/LLM feature, prompt, model, receipt scan, agent loop, or AI env var.
+description: AI gateway for Kame Lends — Claude/OpenAI/Gemini/Groq provider chain via src/lib/server/ai (generateStructured, runAgentTurn), prompts, usage log, kill switch, receipt scanning, assistant. Use when adding or changing any AI/LLM feature, prompt, model, receipt scan, agent loop, or AI env var.
 ---
 
 # AI platform — Kame Lends
@@ -9,10 +9,10 @@ Full docs: `docs/architecture/ai-platform.md`, `docs/architecture/ai-assistant.m
 
 ## Rules
 
-1. **All model calls go through `src/lib/server/ai/client.ts`.** Structured features use `generateStructured()`; agent profiles use `runAgentTurn()` / `runAssistantLoop()`. Never `fetch` a provider from feature code. Provider hosts live only in `transport.ts` (`bun run check:ai-gateway` enforces it).
-2. **Keys only from env** via `config.ts` (`GEMINI_API_KEYS` / `GEMINI_API_KEY`, `GROQ_API_KEY`). Gemini key in the `x-goog-api-key` header, never in the URL.
+1. **All model calls go through `src/lib/server/ai/client.ts`.** Structured features use `generateStructured()`; agent profiles use `runAgentTurn()` / `runAssistantLoop()`. Never `fetch` a provider from feature code. Provider hosts live only in `transport.ts` (`bun run check:ai-gateway` enforces it). Request shapes for Claude and OpenAI sit in `transport-anthropic.ts` / `transport-openai.ts`; each feature has an ordered provider chain in `features.ts`.
+2. **Keys only from env** via `config.ts` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEYS` / `GEMINI_API_KEY`, `GROQ_API_KEY`). Gemini key in the `x-goog-api-key` header, never in the URL.
 3. **Versioned prompts** in `src/lib/server/ai/prompts/` with `definePrompt`. Bump `version` on any prompt or schema change. Include `DOCUMENT_INJECTION_RULE` for images and documents.
-4. **Structured output:** Gemini `responseSchema` + zod schema. Coerce field values leniently, but fail on wrong structure so the client's single repair retry can run.
+4. **Structured output:** write the Gemini `responseSchema` once (`json-schema.ts` converts it for Claude and OpenAI) + a zod schema. Coerce field values leniently, but fail on wrong structure so the client's single repair retry can run.
 5. **Never throw to the UI.** Map `AiGatewayError.code` with `aiErrorMessage()`.
 6. **AI pre-fills; people confirm.** Show a review step or fill empty fields only. Never save AI output as the amount of record on the server.
 7. **Privacy:** no prompt/reply bodies or names in logs. Prompt hints come from the owner's CRM on the server, not client text.
