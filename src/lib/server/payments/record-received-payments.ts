@@ -19,6 +19,7 @@ import { db } from "$lib/server/db";
 import {
   investors,
   loanInvestors,
+  loans,
   receivedPayments,
 } from "$lib/server/db/schema";
 import { expectedInterestC, loadLoanLedger } from "$lib/server/loan-ledger";
@@ -29,7 +30,112 @@ import {
 
 const AMOUNT_TOLERANCE_CENTAVOS = 0;
 
-type DbWrite = Pick<typeof db, "insert" | "query">;
+type DbWrite = Pick<typeof db, "insert" | "query" | "select">;
+
+/** Serializes payment writes on one loan so balance checks see every committed payment. */
+export async function lockLoanForPayment(
+  client: DbWrite,
+  loanId: number,
+): Promise<void> {
+  await client
+    .select({ id: loans.id })
+    .from(loans)
+    .where(eq(loans.id, loanId))
+    .for("update");
+}
+
+export type PaymentCapCheck =
+  { ok: true; loanInvestorId: number } | { ok: false; error: string };
+
+/**
+ * Checks one payment row against the lender's remaining balance on the loan
+ * and, when a period is given, that the period belongs to this lender on this
+ * loan and has interest left. Returns the allocation the payment belongs to.
+ */
+export async function checkReceivedPaymentCaps(
+  client: DbWrite,
+  input: {
+    loanId: number;
+    investorId: number;
+    interestPeriodId: number | null;
+    amount: number;
+  },
+): Promise<PaymentCapCheck> {
+  const lenderPayments = await client.query.loanInvestors.findMany({
+    where: and(
+      eq(loanInvestors.loanId, input.loanId),
+      eq(loanInvestors.investorId, input.investorId),
+    ),
+    with: {
+      interestPeriods: true,
+      receivedPayments: true,
+    },
+  });
+  if (!lenderPayments.length) {
+    return {
+      ok: false,
+      error: "The selected lender is not assigned to this loan.",
+    };
+  }
+
+  const totalDue = calculateTotalAmount(lenderPayments);
+  const totalReceived = lenderPayments
+    .flatMap((payment) => payment.receivedPayments)
+    .reduce(
+      (sum, payment) => sum + (Number.parseFloat(payment.amount) || 0),
+      0,
+    );
+  if (
+    toCentavos(totalReceived) + toCentavos(input.amount) >
+    toCentavos(totalDue) + AMOUNT_TOLERANCE_CENTAVOS
+  ) {
+    return {
+      ok: false,
+      error: `This exceeds the lender's remaining balance (${Math.max(0, totalDue - totalReceived).toFixed(2)}).`,
+    };
+  }
+
+  if (input.interestPeriodId === null) {
+    return { ok: true, loanInvestorId: lenderPayments[0].id };
+  }
+
+  const period = lenderPayments
+    .flatMap((payment) => payment.interestPeriods)
+    .find((item) => item.id === input.interestPeriodId);
+  if (!period) {
+    return {
+      ok: false,
+      error: "The selected interest period does not belong to this loan.",
+    };
+  }
+
+  const linkedPayments = await client.query.receivedPayments.findMany({
+    where: and(
+      eq(receivedPayments.interestPeriodId, period.id),
+      isNull(receivedPayments.deletedAt),
+    ),
+  });
+  const paidForPeriod = linkedPayments.reduce(
+    (sum, payment) => sum + (Number.parseFloat(payment.amount) || 0),
+    0,
+  );
+  const ledger = await loadLoanLedger(input.loanId);
+  const periodDue = ledger
+    ? centavosToPesos(expectedInterestC(ledger, period.id) ?? 0)
+    : 0;
+
+  if (
+    toCentavos(paidForPeriod) + toCentavos(input.amount) >
+    toCentavos(periodDue) + AMOUNT_TOLERANCE_CENTAVOS
+  ) {
+    return {
+      ok: false,
+      error: `This exceeds the remaining interest for that period (${Math.max(0, periodDue - paidForPeriod).toFixed(2)}).`,
+    };
+  }
+
+  return { ok: true, loanInvestorId: period.loanInvestorId };
+}
 
 async function investorName(investorId: number): Promise<string> {
   const row = await db.query.investors.findFirst({
@@ -88,98 +194,40 @@ export async function recordReceivedPayment(
     return { ok: false, status: 400, error: notesParsed.error };
   }
 
-  const client = input.client ?? db;
-
-  const lenderPayments = await client.query.loanInvestors.findMany({
-    where: and(
-      eq(loanInvestors.loanId, input.loanId),
-      eq(loanInvestors.investorId, investorId),
-    ),
-    with: {
-      interestPeriods: true,
-      receivedPayments: true,
-    },
-  });
-  if (!lenderPayments.length) {
-    return {
-      ok: false,
-      status: 400,
-      error: "The selected lender is not assigned to this loan.",
-    };
-  }
-
-  const totalDue = calculateTotalAmount(lenderPayments);
-  const totalReceived = lenderPayments
-    .flatMap((payment) => payment.receivedPayments)
-    .reduce(
-      (sum, payment) => sum + (Number.parseFloat(payment.amount) || 0),
-      0,
-    );
-  if (
-    toCentavos(totalReceived) + toCentavos(amount) >
-    toCentavos(totalDue) + AMOUNT_TOLERANCE_CENTAVOS
-  ) {
-    return {
-      ok: false,
-      status: 400,
-      error: `This exceeds the lender's remaining balance (${Math.max(0, totalDue - totalReceived).toFixed(2)}).`,
-    };
-  }
-
-  let targetLoanInvestorId = lenderPayments[0].id;
-  if (requestedPeriodId !== null) {
-    const period = lenderPayments
-      .flatMap((payment) => payment.interestPeriods)
-      .find((item) => item.id === requestedPeriodId);
-    if (!period) {
-      return {
-        ok: false,
-        status: 400,
-        error: "The selected interest period does not belong to this loan.",
-      };
-    }
-
-    targetLoanInvestorId = period.loanInvestorId;
-    const linkedPayments = await client.query.receivedPayments.findMany({
-      where: and(
-        eq(receivedPayments.interestPeriodId, period.id),
-        isNull(receivedPayments.deletedAt),
-      ),
-    });
-    const paidForPeriod = linkedPayments.reduce(
-      (sum, payment) => sum + (Number.parseFloat(payment.amount) || 0),
-      0,
-    );
-    const ledger = await loadLoanLedger(input.loanId);
-    const periodDue = ledger
-      ? centavosToPesos(expectedInterestC(ledger, period.id) ?? 0)
-      : 0;
-
-    if (
-      toCentavos(paidForPeriod) + toCentavos(amount) >
-      toCentavos(periodDue) + AMOUNT_TOLERANCE_CENTAVOS
-    ) {
-      return {
-        ok: false,
-        status: 400,
-        error: `This exceeds the remaining interest for that period (${Math.max(0, periodDue - paidForPeriod).toFixed(2)}).`,
-      };
-    }
-  }
-
-  const receiptCols = receiptColumnsFromInput(body);
-  const [inserted] = await client
-    .insert(receivedPayments)
-    .values({
-      loanInvestorId: targetLoanInvestorId,
+  const writePayment = async (
+    client: DbWrite,
+  ): Promise<RecordReceivedPaymentResult> => {
+    await lockLoanForPayment(client, input.loanId);
+    const target = await checkReceivedPaymentCaps(client, {
+      loanId: input.loanId,
+      investorId,
       interestPeriodId: requestedPeriodId,
-      amount: String(amount),
-      receivedDate,
-      notes: notesParsed.notes,
-      sourceSubmissionId: input.sourceSubmissionId ?? null,
-      ...receiptCols,
-    })
-    .returning();
+      amount,
+    });
+    if (!target.ok) {
+      return { ok: false, status: 400, error: target.error };
+    }
+
+    const receiptCols = receiptColumnsFromInput(body);
+    const [inserted] = await client
+      .insert(receivedPayments)
+      .values({
+        loanInvestorId: target.loanInvestorId,
+        interestPeriodId: requestedPeriodId,
+        amount: String(amount),
+        receivedDate,
+        notes: notesParsed.notes,
+        sourceSubmissionId: input.sourceSubmissionId ?? null,
+        ...receiptCols,
+      })
+      .returning();
+    return { ok: true, paymentId: inserted.id };
+  };
+
+  const written = input.client
+    ? await writePayment(input.client)
+    : await db.transaction(writePayment);
+  if (!written.ok) return written;
 
   if (!input.skipPostSync) {
     if (requestedPeriodId !== null) {
@@ -218,7 +266,7 @@ export async function recordReceivedPayment(
     }
   }
 
-  return { ok: true, paymentId: inserted.id };
+  return written;
 }
 
 export type InsertSplitPaymentRow = {

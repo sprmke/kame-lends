@@ -13,6 +13,7 @@ import { hasLoanRequestDecideAccess } from "$lib/server/loan-requests/access";
 import {
   resolveBorrowerContact,
   resolveWitnessContacts,
+  type ContactClash,
 } from "$lib/server/loan-requests/contacts";
 import {
   insertLoanRows,
@@ -24,6 +25,12 @@ import { invalidateLoanData } from "$lib/server/cache-invalidation";
 import { loanWriteSchema } from "$lib/schemas/loan";
 import { disbursementReceiptError } from "$lib/payment-receipts";
 import { enqueueJob } from "$lib/server/jobs/queue";
+
+class BorrowerClashError extends Error {
+  constructor(readonly clash: ContactClash) {
+    super("BORROWER_CLASH");
+  }
+}
 
 function buildApprovalChanges(
   before: typeof loanRequests.$inferSelect,
@@ -105,19 +112,6 @@ export async function approveLoanRequest(input: {
     return { ok: false, status: 400, error: receiptError };
   }
 
-  const borrower = await resolveBorrowerContact({
-    workspaceOwnerUserId: existing.workspaceOwnerUserId,
-    requesterUserId: existing.requesterUserId,
-  });
-  if (!borrower.ok) {
-    return {
-      ok: false,
-      status: 409,
-      error: "Borrower name already used by a different contact.",
-      clash: borrower.clash,
-    };
-  }
-
   const edits = parsed.data.loanEdits;
   const loanName = edits?.loanName ?? existing.loanName;
   const type = edits?.type ?? existing.type;
@@ -158,7 +152,7 @@ export async function approveLoanRequest(input: {
   const crmCheck = await validateLoanCrmOwnership(
     existing.workspaceOwnerUserId,
     {
-      borrowerId: borrower.borrowerId,
+      borrowerId: null,
       investorIds: investorData.map((row) => row.investorId),
     },
   );
@@ -172,7 +166,7 @@ export async function approveLoanRequest(input: {
 
   const writeBody = {
     loanData: {
-      borrowerId: borrower.borrowerId,
+      borrowerId: null,
       loanName,
       type,
       dueDate,
@@ -198,6 +192,17 @@ export async function approveLoanRequest(input: {
   let loanId: number;
   try {
     loanId = await db.transaction(async (tx) => {
+      const borrower = await resolveBorrowerContact(
+        {
+          workspaceOwnerUserId: existing.workspaceOwnerUserId,
+          requesterUserId: existing.requesterUserId,
+        },
+        tx,
+      );
+      if (!borrower.ok) {
+        throw new BorrowerClashError(borrower.clash);
+      }
+
       const updated = await tx
         .update(loanRequests)
         .set({
@@ -224,7 +229,13 @@ export async function approveLoanRequest(input: {
       const createdLoanId = await insertLoanRows({
         ownerUserId: existing.workspaceOwnerUserId,
         actorUserId: input.actorUserId,
-        parsed: writeParsed.data,
+        parsed: {
+          ...writeParsed.data,
+          loanData: {
+            ...writeParsed.data.loanData,
+            borrowerId: borrower.borrowerId,
+          },
+        },
         rawBody: writeBody,
         tx,
       });
@@ -257,6 +268,17 @@ export async function approveLoanRequest(input: {
       return createdLoanId;
     });
   } catch (error) {
+    if (error instanceof BorrowerClashError) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          error.clash.reason === "linked"
+            ? "Borrower email already linked to a different account."
+            : "Borrower name already used by a different contact.",
+        clash: error.clash,
+      };
+    }
     if (error instanceof Error && error.message === "CONFLICT") {
       return {
         ok: false,
