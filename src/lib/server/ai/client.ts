@@ -14,6 +14,7 @@ import {
 import { AiGatewayError, isAiGatewayError } from "./errors";
 import {
   estimateCostUsd,
+  modelFor,
   resolveFeatureRoute,
   type AiFeature,
   type AiProvider,
@@ -129,7 +130,7 @@ export async function generateStructured<Ctx, T>(
       ? buildCacheKey([
           userId,
           `${prompt.id}@${prompt.version}`,
-          route.geminiModel,
+          modelFor(route, "gemini"),
           ...options.cacheInput,
         ])
       : null;

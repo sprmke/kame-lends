@@ -1,9 +1,11 @@
 import { readEnv } from "$lib/server/read-env";
-import { AI_FEATURES, type AiFeature } from "./features";
+import { AI_FEATURES, type AiFeature, type AiProvider } from "./features";
 
 /**
  * AI env config. Keys never leave this module and `transport.ts`.
  *
+ * - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (optional, tried first; a missing key
+ *   drops the provider from the chain)
  * - `GEMINI_API_KEYS` (comma list, rotated) or `GEMINI_API_KEY`
  * - `GROQ_API_KEY` (optional fallback)
  * - `AI_ENABLED=false` kill switch (default: on when any key exists)
@@ -18,7 +20,8 @@ import { AI_FEATURES, type AiFeature } from "./features";
  * - `AI_DAILY_COST_USD_PER_USER` (default 1, 0 = unlimited)
  * - `AI_ASSISTANT_TURN_TOKEN_CEILING` (default 60000)
  * - `AI_ASSISTANT_RETENTION_DAYS` (default 90)
- * - `GEMINI_MODEL_OVERRIDE_ASSISTANT_CHAT`
+ * - `<PROVIDER>_MODEL_OVERRIDE_<FEATURE>` (for example
+ *   `GEMINI_MODEL_OVERRIDE_ASSISTANT_CHAT`, `ANTHROPIC_MODEL_OVERRIDE_RECEIPT_EXTRACTION`)
  */
 function isFalsy(value: string | undefined): boolean {
   return value !== undefined && /^(0|false|off|no)$/i.test(value);
@@ -44,11 +47,29 @@ export function getGroqApiKey(): string | null {
   return readEnv("GROQ_API_KEY") ?? null;
 }
 
-export function isAiConfigured(): boolean {
-  return getGeminiApiKeys().length > 0 || Boolean(getGroqApiKey());
+export function getAnthropicApiKey(): string | null {
+  return readEnv("ANTHROPIC_API_KEY") ?? null;
 }
 
-/** The assistant tool loop is Gemini-only in v1 (ADR-5). */
+export function getOpenAiApiKey(): string | null {
+  return readEnv("OPENAI_API_KEY") ?? null;
+}
+
+/** Providers that have a key, in no particular order. */
+export function getConfiguredProviders(): AiProvider[] {
+  const providers: AiProvider[] = [];
+  if (getAnthropicApiKey()) providers.push("anthropic");
+  if (getOpenAiApiKey()) providers.push("openai");
+  if (getGeminiApiKeys().length > 0) providers.push("gemini");
+  if (getGroqApiKey()) providers.push("groq");
+  return providers;
+}
+
+export function isAiConfigured(): boolean {
+  return getConfiguredProviders().length > 0;
+}
+
+/** The assistant tool loop is Gemini-only until the Claude and OpenAI tool-loop adapter lands. */
 export function isAssistantConfigured(): boolean {
   return getGeminiApiKeys().length > 0;
 }

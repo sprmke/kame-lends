@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AI_FEATURE_ROUTES } from "./features";
+vi.mock("$lib/server/read-env", () => ({
+  readEnv: (name: string) => process.env[name]?.trim() || undefined,
+}));
+
+import { AI_FEATURE_ROUTES, modelFor } from "./features";
 import {
   backoffDelayMs,
   callModel,
@@ -82,6 +86,8 @@ describe("transport.callModel", () => {
     delete process.env.GEMINI_API_KEYS;
     delete process.env.GEMINI_API_KEY;
     delete process.env.GROQ_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OPENAI_API_KEY;
   });
 
   afterEach(() => {
@@ -97,7 +103,7 @@ describe("transport.callModel", () => {
     expect(result).toMatchObject({
       text: '{"ok":true}',
       provider: "gemini",
-      model: route.geminiModel,
+      model: modelFor(route, "gemini"),
       fallbackUsed: false,
       usage: { inputTokens: 100, outputTokens: 20 },
     });
@@ -117,7 +123,14 @@ describe("transport.callModel", () => {
     await callModel(
       {
         ...request,
-        route: { ...route, geminiModel: "gemini-2.5-flash" },
+        route: {
+          ...route,
+          chain: route.chain.map((step) =>
+            step.provider === "gemini"
+              ? { ...step, model: "gemini-2.5-flash" }
+              : step,
+          ),
+        },
       },
       makeDeps(fetchMock),
     );
@@ -173,7 +186,7 @@ describe("transport.callModel", () => {
 
     expect(result).toMatchObject({
       provider: "groq",
-      model: route.groqModel,
+      model: modelFor(route, "groq"),
       fallbackUsed: true,
       usage: { inputTokens: 50, outputTokens: 10 },
     });

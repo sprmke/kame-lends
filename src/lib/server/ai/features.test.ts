@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  AI_FEATURE_ROUTES,
+  estimateCostUsd,
+  modelFor,
+  resolveFeatureRoute,
+} from "./features";
+
+describe("feature routes", () => {
+  const original = { ...process.env };
+  afterEach(() => {
+    process.env = { ...original };
+  });
+
+  it("orders receipts Claude, OpenAI, Gemini, Groq and keeps the assistant on Gemini", () => {
+    expect(
+      AI_FEATURE_ROUTES.receipt_extraction.chain.map((s) => s.provider),
+    ).toEqual(["anthropic", "openai", "gemini", "groq"]);
+    expect(
+      AI_FEATURE_ROUTES.assistant_chat.chain.map((s) => s.provider),
+    ).toEqual(["gemini"]);
+  });
+
+  it("applies a per-provider model override from env", () => {
+    process.env.ANTHROPIC_MODEL_OVERRIDE_RECEIPT_EXTRACTION =
+      "claude-haiku-5-5";
+    process.env.GEMINI_MODEL_OVERRIDE_ASSISTANT_CHAT = "gemini-x";
+    const receipts = resolveFeatureRoute("receipt_extraction");
+    expect(modelFor(receipts, "anthropic")).toBe("claude-haiku-5-5");
+    expect(modelFor(receipts, "openai")).toBe("gpt-5.5");
+    expect(modelFor(resolveFeatureRoute("assistant_chat"), "gemini")).toBe(
+      "gemini-x",
+    );
+  });
+
+  it("prices usage with the answering provider's step", () => {
+    const route = AI_FEATURE_ROUTES.receipt_extraction;
+    const usage = { inputTokens: 1_000_000, outputTokens: 1_000_000 };
+    expect(estimateCostUsd(route, "anthropic", usage)).toBe(12);
+    expect(estimateCostUsd(route, "openai", usage)).toBe(35);
+    expect(estimateCostUsd(route, "gemini", usage)).toBe(2.8);
+    expect(
+      estimateCostUsd(AI_FEATURE_ROUTES.assistant_chat, "groq", usage),
+    ).toBe(0);
+  });
+});

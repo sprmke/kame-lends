@@ -6,6 +6,7 @@ import type {
 } from "$lib/receipt-extraction-types";
 import { manilaToday } from "$lib/receipt-scan/sanity";
 import { generateStructured, type ClientDeps } from "./client";
+import type { AiProvider } from "./features";
 import { aiErrorMessage, isAiGatewayError, type AiErrorCode } from "./errors";
 import {
   RECEIPT_EXTRACTION_PROMPT,
@@ -86,7 +87,7 @@ export function pickPrimaryTransaction(
 
 export function toExtractedData(
   output: ReceiptModelOutput,
-  provider: "gemini" | "groq" | null,
+  provider: AiProvider | null,
 ): ReceiptExtractedData {
   const transactions = output.transactions.map(toTransaction);
   const primary = pickPrimaryTransaction(transactions);

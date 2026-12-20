@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+vi.mock("$lib/server/read-env", () => ({
+  readEnv: (name: string) => process.env[name]?.trim() || undefined,
+}));
 vi.mock("./usage", () => ({
   countRecentCalls: vi.fn(async () => 0),
   recordAiUsage: vi.fn(async () => {}),
@@ -31,14 +34,17 @@ const prompt = definePrompt<{ name: string }>({
   build: (ctx) => `Hello ${ctx.name}`,
 });
 
-function reply(text: string, provider: "gemini" | "groq" = "gemini") {
+function reply(
+  text: string,
+  provider: "anthropic" | "gemini" | "groq" = "gemini",
+) {
   return {
     text,
     provider,
-    model: provider === "gemini" ? "gemini-2.5-flash" : "llama",
+    model: provider === "gemini" ? "gemini-2.5-flash" : provider,
     usage: { inputTokens: 1000, outputTokens: 100 },
     latencyMs: 10,
-    fallbackUsed: provider === "groq",
+    fallbackUsed: provider !== "gemini",
   } satisfies TransportResult;
 }
 
@@ -65,6 +71,9 @@ describe("generateStructured", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.GEMINI_API_KEY = "key";
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.GROQ_API_KEY;
     delete process.env.AI_ENABLED;
     delete process.env.AI_DISABLED_FEATURES;
     delete process.env.AI_DAILY_CALLS_PER_USER;
@@ -73,6 +82,24 @@ describe("generateStructured", () => {
 
   afterEach(() => {
     process.env = { ...original };
+  });
+
+  it("meters the provider that answered at that provider's price", async () => {
+    const callModel = vi
+      .fn()
+      .mockResolvedValue(reply('{"amount": 5000}', "anthropic"));
+
+    await generateStructured(options(), { callModel });
+
+    // 1000 in x $2/M + 100 out x $10/M
+    expect(recordAiUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "anthropic",
+        model: "anthropic",
+        estCostUsd: 0.003,
+        fallbackUsed: true,
+      }),
+    );
   });
 
   it("validates JSON, meters usage, and caches the result", async () => {
