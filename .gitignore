@@ -64,3 +64,6 @@ drizzle/
 !.vscode/extensions.json
 .lighthouseci/
 .local/
+
+# Python bytecode (the incident intake is run by the workflow)
+__pycache__/
