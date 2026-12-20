@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AI_FEATURE_ROUTES,
   estimateCostUsd,
@@ -8,6 +8,11 @@ import {
 
 describe("feature routes", () => {
   const original = { ...process.env };
+  beforeEach(() => {
+    for (const name of Object.keys(process.env)) {
+      if (name.includes("_MODEL_OVERRIDE_")) delete process.env[name];
+    }
+  });
   afterEach(() => {
     process.env = { ...original };
   });
@@ -19,6 +24,12 @@ describe("feature routes", () => {
     expect(
       AI_FEATURE_ROUTES.assistant_chat.chain.map((s) => s.provider),
     ).toEqual(["gemini"]);
+  });
+
+  it("uses the default models when no override is set", () => {
+    const receipts = resolveFeatureRoute("receipt_extraction");
+    expect(modelFor(receipts, "anthropic")).toBe("claude-sonnet-5-5");
+    expect(modelFor(receipts, "openai")).toBe("gpt-5.5");
   });
 
   it("applies a per-provider model override from env", () => {

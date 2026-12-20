@@ -173,44 +173,67 @@ export async function generateStructured<Ctx, T>(
     costUsd += estimateCostUsd(route, provider, wasted);
   };
 
-  try {
-    const first = await deps.callModel({
-      route,
-      system,
-      parts: options.parts,
-      responseSchema: options.responseSchema,
-      onWastedUsage,
-    });
-    last = first;
-    usage = addUsage(usage, first.usage);
-    costUsd += estimateCostUsd(route, first.provider, first.usage);
-    let result = validate(schema, first.text);
+  /** Providers whose reply was still invalid after the repair call. */
+  const failed: AiProvider[] = [];
+  let issues = "";
 
-    if (!result.ok) {
-      const repair = await deps.callModel({
+  try {
+    let accepted: { data: T; answer: TransportResult } | null = null;
+
+    // Each round fails at least one provider, so the chain bounds the loop.
+    for (let round = 0; round < route.chain.length && !accepted; round += 1) {
+      // One deadline covers every call of this generation, repairs included.
+      const deadlineMs = route.deadlineMs - (Date.now() - startedAt);
+      if (round > 0 && deadlineMs <= 1_000) break;
+      const request = {
         route,
         system,
-        parts: [
-          ...options.parts,
-          {
-            type: "text",
-            text: `Your previous reply did not match the required JSON schema (${result.issues}). Reply again with only the corrected JSON object.`,
-          },
-        ],
         responseSchema: options.responseSchema,
+        skipProviders: [...failed],
+        deadlineMs,
         onWastedUsage,
-      });
-      last = repair;
-      usage = addUsage(usage, repair.usage);
-      costUsd += estimateCostUsd(route, repair.provider, repair.usage);
-      result = validate(schema, repair.text);
+      };
+
+      const first = await deps.callModel({ ...request, parts: options.parts });
+      last = first;
+      usage = addUsage(usage, first.usage);
+      costUsd += estimateCostUsd(route, first.provider, first.usage);
+      let result = validate(schema, first.text);
+      let answer = first;
+
+      if (!result.ok) {
+        const repair = await deps.callModel({
+          ...request,
+          parts: [
+            ...options.parts,
+            {
+              type: "text",
+              text: `Your previous reply did not match the required JSON schema (${result.issues}). Reply again with only the corrected JSON object.`,
+            },
+          ],
+        });
+        last = repair;
+        answer = repair;
+        usage = addUsage(usage, repair.usage);
+        costUsd += estimateCostUsd(route, repair.provider, repair.usage);
+        result = validate(schema, repair.text);
+        if (!result.ok) {
+          issues = result.issues;
+          failed.push(first.provider);
+          if (repair.provider !== first.provider) failed.push(repair.provider);
+        }
+      }
+
+      if (result.ok) accepted = { data: result.data, answer };
     }
 
-    if (!result.ok) {
-      throw new AiGatewayError("invalid_output", result.issues, {
-        provider: last.provider,
+    if (!accepted) {
+      throw new AiGatewayError("invalid_output", issues, {
+        provider: last?.provider ?? undefined,
       });
     }
+    const { data, answer } = accepted;
+    last = answer;
 
     await recordAiUsage({
       ...base,
@@ -226,11 +249,11 @@ export async function generateStructured<Ctx, T>(
     });
 
     if (cacheKey) {
-      await setCachedResult(userId, cacheKey, feature, result.data);
+      await setCachedResult(userId, cacheKey, feature, data);
     }
 
     return {
-      data: result.data,
+      data,
       provider: last.provider,
       model: last.model,
       cacheHit: false,

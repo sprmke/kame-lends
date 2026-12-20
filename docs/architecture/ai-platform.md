@@ -37,19 +37,19 @@ Each feature has an ordered **provider chain** in `features.ts`. A provider with
 
 Gemini and Groq keep their retry: one retry on the same key, then the next key. Claude and OpenAI have one key and get one attempt; the chain moves on at once.
 
-| Failure                                                                                                 | Action                                                                                        |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Credits or quota exhausted (Claude 400 "credit balance is too low" or 402, OpenAI `insufficient_quota`) | Next provider, and skip this one for 10 minutes (in-memory, per server instance)              |
-| 429, 5xx (incl. Claude 529), timeout, network                                                           | Gemini and Groq: retry once with backoff, then next. Claude and OpenAI: next provider at once |
-| 401 / 403 / Gemini 400 `API_KEY_INVALID`                                                                | Next key, then next provider                                                                  |
-| Empty reply (safety block, refusal)                                                                     | Next key, then next provider; tokens the provider billed are still metered                    |
-| Claude or OpenAI 4xx (bad request, retired model)                                                       | Next provider, no retry on the same one (a wrong request shape must not turn scanning off)    |
-| Gemini or Groq 4xx                                                                                      | Stop the chain: the input itself is wrong, so there is nothing left to try                    |
-| Image type the provider cannot read (HEIC)                                                              | Skip the provider (Claude, OpenAI and Groq take JPEG / PNG / GIF / WebP; Gemini takes more)   |
-| Every provider is skipped by the breaker                                                                | Try them anyway                                                                               |
-| Reply fails the zod schema                                                                              | One repair call with the issues, then `invalid_output`                                        |
+| Failure                                                                                                 | Action                                                                                                       |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Credits or quota exhausted (Claude 400 "credit balance is too low" or 402, OpenAI `insufficient_quota`) | Next provider, and skip this one for 10 minutes (in-memory, per server instance)                             |
+| 429, 5xx (incl. Claude 529), timeout, network                                                           | Gemini and Groq: retry once with backoff, then next. Claude and OpenAI: next provider at once                |
+| 401 / 403 / Gemini 400 `API_KEY_INVALID`                                                                | Next key, then next provider                                                                                 |
+| Empty reply (safety block, refusal)                                                                     | Next key, then next provider; tokens the provider billed are still metered                                   |
+| Claude or OpenAI 4xx (bad request, retired model)                                                       | Next provider, no retry on the same one (a wrong request shape must not turn scanning off)                   |
+| Gemini or Groq 4xx                                                                                      | Stop the chain: the input itself is wrong, so there is nothing left to try                                   |
+| Image type the provider cannot read (HEIC)                                                              | Skip the provider (Claude, OpenAI and Groq take JPEG / PNG / GIF / WebP; Gemini takes more)                  |
+| Every provider is skipped by the breaker                                                                | Try them anyway                                                                                              |
+| Reply fails the zod schema                                                                              | One repair call with the issues; still invalid: next provider (same checks), `invalid_output` after the last |
 
-One deadline (`deadlineMs`, 55s) covers the whole chain; each attempt gets `min(timeoutMs, time left)`, so failover never stacks timeouts. `ai_usage_events.provider` records the provider that answered and `fallback_used` is true when it was not the first one in the chain. Cost uses that provider's price.
+One deadline (`deadlineMs`, 55s) covers the whole chain, validation and repair calls included. Each attempt gets `min(timeoutMs, time left)`, and each provider's share is cut by 6 s for every later provider, so a slow Claude cannot use up the time Gemini needs. `ai_usage_events.provider` records the provider that answered and `fallback_used` is true when it was not the first one in the chain. Cost uses that provider's price.
 
 ## Controls
 

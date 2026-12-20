@@ -49,6 +49,11 @@ const MAX_BACKOFF_MS = 4_000;
  * the last resorts: a 4xx there means the input itself is wrong.
  */
 const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
+/**
+ * Time each later provider keeps when an earlier one is slow: the 5 s slot it
+ * needs to answer plus 1 s margin (an attempt is refused under 1 s left).
+ */
+export const LATER_PROVIDER_RESERVE_MS = 6_000;
 /** How long a provider that ran out of credits is skipped (per server instance). */
 export const CREDIT_BREAKER_WINDOW_MS = 10 * 60_000;
 
@@ -63,6 +68,11 @@ export interface TransportRequest {
   /** Gemini `responseSchema` (OpenAPI subset). Groq gets JSON mode only. */
   responseSchema?: Record<string, unknown>;
   deadlineMs?: number;
+  /**
+   * Providers whose reply already failed validation (and its repair). They are
+   * left out; once none are left the call throws `invalid_output`.
+   */
+  skipProviders?: readonly AiProvider[];
   /**
    * Called for every attempt that was billed but returned an unusable (empty)
    * reply, so the caller can meter tokens that never became a result.
@@ -476,14 +486,22 @@ export async function callModel(
   request: TransportRequest,
   deps: TransportDeps = defaultDeps,
 ): Promise<TransportResult> {
-  const plans = request.route.chain.flatMap((step) => {
+  const configured = request.route.chain.flatMap((step) => {
     const plan = planFor(step, request);
     return plan ? [plan] : [];
   });
-  if (plans.length === 0) {
+  if (configured.length === 0) {
     throw new AiGatewayError(
       "not_configured",
       "No AI provider keys configured",
+    );
+  }
+  const skipped = new Set(request.skipProviders);
+  const plans = configured.filter((plan) => !skipped.has(plan.step.provider));
+  if (plans.length === 0) {
+    throw new AiGatewayError(
+      "invalid_output",
+      "Every provider returned invalid output",
     );
   }
 
@@ -495,11 +513,17 @@ export async function callModel(
   const runnable = open.length > 0 ? open : plans;
   let lastFailure: { error: AttemptError; provider: AiProvider } | null = null;
 
-  for (const plan of runnable) {
+  for (const [index, plan] of runnable.entries()) {
     const { provider, model } = plan.step;
+    const now = deps.now();
+    const laterProviders = runnable.length - 1 - index;
     const options = {
       timeoutMs: request.route.timeoutMs,
-      deadline,
+      // A slow provider cannot spend the time the later ones need.
+      deadline: Math.max(
+        deadline - laterProviders * LATER_PROVIDER_RESERVE_MS,
+        Math.min(deadline, now + LATER_PROVIDER_RESERVE_MS),
+      ),
       onWastedUsage: (usage: TransportUsage) =>
         request.onWastedUsage?.(provider, usage),
     };
@@ -517,7 +541,7 @@ export async function callModel(
         provider,
         model,
         latencyMs: deps.now() - startedAt,
-        fallbackUsed: plan !== plans[0],
+        fallbackUsed: plan !== configured[0],
       };
     } catch (error) {
       if (!(error instanceof AttemptError)) throw error;

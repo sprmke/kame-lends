@@ -581,6 +581,32 @@ describe("provider chain", () => {
     });
   });
 
+  describe("providers skipped after invalid output", () => {
+    it("leaves skipped providers out and marks the next one as a fallback", async () => {
+      process.env.ANTHROPIC_API_KEY = "a";
+      process.env.OPENAI_API_KEY = "o";
+      const { fetchMock, deps } = setup();
+      fetchMock.mockResolvedValue(openAiOk());
+
+      const result = await callModel(
+        { ...request, skipProviders: ["anthropic"] },
+        deps,
+      );
+
+      expect(result).toMatchObject({ provider: "openai", fallbackUsed: true });
+      expect(fetchMock.mock.calls.map(hostOf)).toEqual(["api.openai.com"]);
+    });
+
+    it("throws invalid_output when every configured provider is skipped", async () => {
+      process.env.ANTHROPIC_API_KEY = "a";
+      const { fetchMock, deps } = setup();
+      await expect(
+        callModel({ ...request, skipProviders: ["anthropic"] }, deps),
+      ).rejects.toMatchObject({ code: "invalid_output" });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   describe("total deadline", () => {
     it("stops failing over once the feature deadline is spent", async () => {
       Object.assign(process.env, {
@@ -628,6 +654,67 @@ describe("provider chain", () => {
       spy.mockRestore();
 
       expect(timeouts).toEqual([30_000, 15_000]);
+    });
+
+    it("keeps a slot for each later provider when earlier ones hang", async () => {
+      Object.assign(process.env, {
+        ANTHROPIC_API_KEY: "a",
+        OPENAI_API_KEY: "o",
+        GEMINI_API_KEY: "g",
+      });
+      vi.useFakeTimers();
+      const timeouts: number[] = [];
+      const timeoutSpy = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockImplementation((ms) => {
+          timeouts.push(ms);
+          const controller = new AbortController();
+          setTimeout(() => controller.abort(), ms);
+          return controller.signal;
+        });
+      const fetchMock = vi.fn(
+        (url: string, init: { signal: AbortSignal }) =>
+          new Promise((resolve, reject) => {
+            if (String(url).includes("generativelanguage")) {
+              resolve(geminiOk());
+              return;
+            }
+            init.signal.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            );
+          }),
+      );
+      const deps: TransportDeps = {
+        fetch: fetchMock as unknown as typeof fetch,
+        sleep: async () => {},
+        now: () => Date.now(),
+        random: () => 0,
+      };
+
+      try {
+        const pending = callModel(
+          {
+            ...request,
+            route: { ...route, timeoutMs: 45_000 },
+            deadlineMs: 55_000,
+          },
+          deps,
+        );
+        await vi.advanceTimersByTimeAsync(60_000);
+        const result = await pending;
+
+        expect(result).toMatchObject({ provider: "gemini" });
+        expect(fetchMock.mock.calls.map((call) => hostOf(call))).toEqual([
+          "api.anthropic.com",
+          "api.openai.com",
+          "generativelanguage.googleapis.com",
+        ]);
+        // Claude stops 12 s early, OpenAI 6 s early, so Gemini still gets 6 s.
+        expect(timeouts).toEqual([43_000, 6_000, 6_000]);
+      } finally {
+        timeoutSpy.mockRestore();
+        vi.useRealTimers();
+      }
     });
   });
 });

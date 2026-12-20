@@ -26,7 +26,10 @@ import { AiGatewayError } from "./errors";
 import { definePrompt } from "./prompt";
 import { countRecentCalls, recordAiUsage } from "./usage";
 import { getCachedResult, setCachedResult } from "./cache";
-import type { TransportResult } from "./transport";
+import {
+  callModel as callModelOverHttp,
+  type TransportResult,
+} from "./transport";
 
 const schema = z.object({ amount: z.number() });
 const prompt = definePrompt<{ name: string }>({
@@ -37,7 +40,7 @@ const prompt = definePrompt<{ name: string }>({
 
 function reply(
   text: string,
-  provider: "anthropic" | "gemini" | "groq" = "gemini",
+  provider: "anthropic" | "openai" | "gemini" | "groq" = "gemini",
 ) {
   return {
     text,
@@ -219,6 +222,90 @@ describe("generateStructured", () => {
     expect(recordAiUsage).toHaveBeenCalledWith(
       expect.objectContaining({ inputTokens: 2000, outputTokens: 200 }),
     );
+  });
+
+  it("moves to the next provider when a reply is still invalid after the repair", async () => {
+    process.env.ANTHROPIC_API_KEY = "ant-key";
+    process.env.OPENAI_API_KEY = "oai-key";
+    const truncated = '{"amount": 50';
+    const claudeReply = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({
+        content: [{ type: "text", text: truncated }],
+        usage: { input_tokens: 1000, output_tokens: 100 },
+      }),
+    };
+    const openAiReply = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => ({
+        choices: [
+          { message: { role: "assistant", content: '{"amount": 5000}' } },
+        ],
+        usage: { prompt_tokens: 1000, completion_tokens: 100 },
+      }),
+    };
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes("anthropic") ? claudeReply : openAiReply,
+    );
+    const transport = {
+      fetch: fetchMock as unknown as typeof fetch,
+      sleep: async () => {},
+      now: () => Date.now(),
+      random: () => 0,
+    };
+    const callModel = vi.fn(
+      (request: Parameters<typeof callModelOverHttp>[0]) =>
+        callModelOverHttp(request, transport),
+    );
+
+    const result = await generateStructured(options(), { callModel });
+
+    expect(result).toMatchObject({
+      data: { amount: 5000 },
+      provider: "openai",
+      fallbackUsed: true,
+    });
+    expect(fetchMock.mock.calls.map((call) => new URL(call[0]).host)).toEqual([
+      "api.anthropic.com",
+      "api.anthropic.com",
+      "api.openai.com",
+    ]);
+    expect(callModel.mock.calls.map((call) => call[0].skipProviders)).toEqual([
+      [],
+      [],
+      ["anthropic"],
+    ]);
+    // Claude 2 x (1000 in, 100 out) = $0.006, OpenAI 1000 in + 100 out = $0.008
+    expect(recordAiUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "success",
+        provider: "openai",
+        inputTokens: 3000,
+        outputTokens: 300,
+        estCostUsd: expect.closeTo(0.014, 6),
+      }),
+    );
+  });
+
+  it("gives up with invalid_output once every provider returned invalid output", async () => {
+    const providers = ["anthropic", "openai", "gemini", "groq"] as const;
+    const callModel = vi.fn(
+      async (request: { skipProviders?: readonly string[] }) =>
+        reply(
+          "not json",
+          providers.find((p) => !request.skipProviders?.includes(p)),
+        ),
+    );
+
+    await expect(
+      generateStructured(options(), { callModel }),
+    ).rejects.toMatchObject({ code: "invalid_output" });
+    // A first call and a repair for each of the four providers, then stop.
+    expect(callModel).toHaveBeenCalledTimes(8);
   });
 
   it("throws invalid_output after the repair also fails and records the error", async () => {
