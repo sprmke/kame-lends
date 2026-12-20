@@ -32,7 +32,7 @@ const AMOUNT_TOLERANCE_CENTAVOS = 0;
 
 type DbWrite = Pick<typeof db, "insert" | "query" | "select">;
 
-/** Serializes payment writes on one loan so balance checks see every committed payment. */
+/** Serializes manual payments and payment confirmations on one loan so their balance checks see each other's writes. */
 export async function lockLoanForPayment(
   client: DbWrite,
   loanId: number,
@@ -65,10 +65,11 @@ export async function checkReceivedPaymentCaps(
     where: and(
       eq(loanInvestors.loanId, input.loanId),
       eq(loanInvestors.investorId, input.investorId),
+      isNull(loanInvestors.deletedAt),
     ),
     with: {
       interestPeriods: true,
-      receivedPayments: true,
+      receivedPayments: { where: isNull(receivedPayments.deletedAt) },
     },
   });
   if (!lenderPayments.length) {

@@ -47,6 +47,7 @@ describe("borrower self-service money paths", () => {
   let smallAllocationId = 0;
   let largeAllocationId = 0;
   let smallPeriodId = 0;
+  let siblingAllocationId = 0;
   let largePeriodId = 0;
 
   async function createSubmission(loanId: number, amount: string) {
@@ -343,10 +344,21 @@ describe("borrower self-service money paths", () => {
           isPaid: true,
           hasMultipleInterest: true,
         },
+        {
+          loanId: capLoanId,
+          investorId,
+          amount: "1000",
+          interestRate: "5",
+          interestType: "rate",
+          sentDate: new Date("2026-02-15T00:00:00.000Z"),
+          isPaid: true,
+          hasMultipleInterest: true,
+        },
       ])
       .returning();
     smallAllocationId = capAllocations[0].id;
     largeAllocationId = capAllocations[1].id;
+    siblingAllocationId = capAllocations[2].id;
 
     const capPeriods = await db
       .insert(interestPeriods)
@@ -659,5 +671,54 @@ describe("borrower self-service money paths", () => {
       where: eq(loanPaymentSubmissions.id, pendingId),
     });
     expect(submission?.status).toBe("pending");
+  });
+
+  it("confirm refuses a row whose period is on the same lender's other allocation", async () => {
+    const pendingId = await createSubmission(capLoanId, "50");
+    const result = await confirmPaymentSubmission({
+      submissionId: pendingId,
+      ownerUserId: ownerId,
+      body: {
+        version: 1,
+        split: [
+          {
+            loanInvestorId: siblingAllocationId,
+            amount: 50,
+            interestPeriodId: smallPeriodId,
+          },
+        ],
+      },
+    });
+    expect(result).toMatchObject({ ok: false, status: 400 });
+    expect(await paymentsFromSubmission(pendingId)).toHaveLength(0);
+  });
+
+  it("confirm ignores soft-deleted payments in the lender's balance", async () => {
+    await db.insert(receivedPayments).values({
+      loanInvestorId: smallAllocationId,
+      interestPeriodId: null,
+      amount: "11500",
+      receivedDate: new Date("2026-03-01T00:00:00.000Z"),
+      deletedAt: new Date("2026-03-02T00:00:00.000Z"),
+    });
+
+    const pendingId = await createSubmission(capLoanId, "500");
+    const result = await confirmPaymentSubmission({
+      submissionId: pendingId,
+      ownerUserId: ownerId,
+      body: {
+        version: 1,
+        split: [
+          {
+            loanInvestorId: smallAllocationId,
+            amount: 500,
+            interestPeriodId: smallPeriodId,
+          },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    const written = await paymentsFromSubmission(pendingId);
+    expect(written.map((row) => row.interestPeriodId)).toEqual([smallPeriodId]);
   });
 });

@@ -249,7 +249,7 @@ export async function confirmPaymentSubmission(input: {
           target.loanInvestorId !== row.loanInvestorId
         ) {
           throw new ConfirmRefusedError(
-            "The selected interest period does not belong to this loan.",
+            "The selected interest period belongs to a different allocation.",
           );
         }
         await insertReceivedPaymentRow(tx, {
