@@ -374,16 +374,46 @@ describe("provider chain", () => {
       expect(result.provider).toBe("gemini");
     });
 
-    it("does not fail over on a 400 (bad request) or retry it", async () => {
-      process.env.GEMINI_API_KEY = "g";
+    it.each([
+      [
+        "a 400",
+        () =>
+          anthropicError(400, "invalid_request_error", "messages: bad shape"),
+      ],
+      ["a 404 retired model", () => anthropicError(404, "not_found_error")],
+    ])(
+      "moves a paid provider's %s to the next provider without retrying it",
+      async (_name, failure) => {
+        const { fetchMock, deps } = setup();
+        fetchMock.mockImplementation(async (url: string) =>
+          String(url).includes("anthropic") ? failure() : openAiOk(),
+        );
+
+        const result = await callModel(request, deps);
+
+        expect(result).toMatchObject({
+          provider: "openai",
+          fallbackUsed: true,
+        });
+        expect(fetchMock.mock.calls.map(hostOf)).toEqual([
+          "api.anthropic.com",
+          "api.openai.com",
+        ]);
+      },
+    );
+
+    it("stops the chain on a Gemini 400", async () => {
+      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.OPENAI_API_KEY;
+      Object.assign(process.env, { GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
       const { fetchMock, deps } = setup();
       fetchMock.mockResolvedValue(
-        anthropicError(400, "invalid_request_error", "messages: bad shape"),
+        httpError(400, { error: { message: "bad" } }),
       );
 
       await expect(callModel(request, deps)).rejects.toMatchObject({
         code: "provider_error",
-        provider: "anthropic",
+        provider: "gemini",
         status: 400,
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);

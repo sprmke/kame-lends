@@ -43,6 +43,12 @@ const ATTEMPTS_PER_KEY: Record<AiProvider, number> = {
 };
 const BASE_BACKOFF_MS = 400;
 const MAX_BACKOFF_MS = 4_000;
+/**
+ * Claude and OpenAI request shapes are model-specific, so a 4xx from them (bad
+ * request, retired model) moves on to the next provider. Gemini and Groq are
+ * the last resorts: a 4xx there means the input itself is wrong.
+ */
+const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
 /** How long a provider that ran out of credits is skipped (per server instance). */
 export const CREDIT_BREAKER_WINDOW_MS = 10 * 60_000;
 
@@ -452,9 +458,9 @@ function planFor(
 
 /**
  * Tries the route's chain in order. A provider that returns a credit or quota
- * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure except a 400
- * moves on to the next provider; a 400 means the request itself is wrong, so
- * the chain stops. One deadline covers every provider.
+ * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure moves on to the
+ * next provider, except a Gemini or Groq 4xx, which stops the chain. One
+ * deadline covers every provider.
  */
 export async function callModel(
   request: TransportRequest,
@@ -504,7 +510,7 @@ export async function callModel(
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
-      if (error.kind === "bad_request") break;
+      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
     }
   }
 

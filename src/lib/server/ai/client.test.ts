@@ -102,6 +102,25 @@ describe("generateStructured", () => {
     );
   });
 
+  it("prices a repair call at the provider that answered it", async () => {
+    const callModel = vi
+      .fn()
+      .mockResolvedValueOnce(reply("not json", "anthropic"))
+      .mockResolvedValueOnce(reply('{"amount": 1}', "gemini"));
+
+    await generateStructured(options(), { callModel });
+
+    // Claude 1000 in + 100 out = $0.003, Gemini 1000 in + 100 out = $0.00055
+    expect(recordAiUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "gemini",
+        inputTokens: 2000,
+        outputTokens: 200,
+        estCostUsd: 0.00355,
+      }),
+    );
+  });
+
   it("validates JSON, meters usage, and caches the result", async () => {
     const callModel = vi.fn().mockResolvedValue(reply('{"amount": 5000}'));
 

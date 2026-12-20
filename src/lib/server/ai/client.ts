@@ -14,7 +14,6 @@ import {
 import { AiGatewayError, isAiGatewayError } from "./errors";
 import {
   estimateCostUsd,
-  modelFor,
   resolveFeatureRoute,
   type AiFeature,
   type AiProvider,
@@ -130,7 +129,7 @@ export async function generateStructured<Ctx, T>(
       ? buildCacheKey([
           userId,
           `${prompt.id}@${prompt.version}`,
-          modelFor(route, "gemini"),
+          ...route.chain.map((step) => step.model),
           ...options.cacheInput,
         ])
       : null;
@@ -167,6 +166,7 @@ export async function generateStructured<Ctx, T>(
   const system = prompt.build(options.promptContext);
   const startedAt = Date.now();
   let usage: TransportUsage = { inputTokens: 0, outputTokens: 0 };
+  let costUsd = 0;
   let last: TransportResult | null = null;
 
   try {
@@ -178,6 +178,7 @@ export async function generateStructured<Ctx, T>(
     });
     last = first;
     usage = addUsage(usage, first.usage);
+    costUsd += estimateCostUsd(route, first.provider, first.usage);
     let result = validate(schema, first.text);
 
     if (!result.ok) {
@@ -195,6 +196,7 @@ export async function generateStructured<Ctx, T>(
       });
       last = repair;
       usage = addUsage(usage, repair.usage);
+      costUsd += estimateCostUsd(route, repair.provider, repair.usage);
       result = validate(schema, repair.text);
     }
 
@@ -209,7 +211,7 @@ export async function generateStructured<Ctx, T>(
       provider: last.provider,
       model: last.model,
       ...usage,
-      estCostUsd: estimateCostUsd(route, last.provider, usage),
+      estCostUsd: costUsd,
       latencyMs: Date.now() - startedAt,
       status: "success",
       errorCode: null,
@@ -238,7 +240,7 @@ export async function generateStructured<Ctx, T>(
       provider,
       model: last?.model ?? null,
       ...usage,
-      estCostUsd: provider ? estimateCostUsd(route, provider, usage) : 0,
+      estCostUsd: costUsd,
       latencyMs: Date.now() - startedAt,
       status: "error",
       errorCode: gatewayError.code,

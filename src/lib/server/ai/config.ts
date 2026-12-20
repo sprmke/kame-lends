@@ -55,7 +55,6 @@ export function getOpenAiApiKey(): string | null {
   return readEnv("OPENAI_API_KEY") ?? null;
 }
 
-/** Providers that have a key, in no particular order. */
 export function getConfiguredProviders(): AiProvider[] {
   const providers: AiProvider[] = [];
   if (getAnthropicApiKey()) providers.push("anthropic");

@@ -43,7 +43,8 @@ Gemini and Groq keep their retry: one retry on the same key, then the next key. 
 | 429, 5xx (incl. Claude 529), timeout, network                                                           | Gemini and Groq: retry once with backoff, then next. Claude and OpenAI: next provider at once |
 | 401 / 403 / Gemini 400 `API_KEY_INVALID`                                                                | Next key, then next provider                                                                  |
 | Empty reply (safety block, refusal)                                                                     | Next key, then next provider                                                                  |
-| Any other 400                                                                                           | Stop the chain: the request is wrong, so another provider will not help                       |
+| Claude or OpenAI 4xx (bad request, retired model)                                                       | Next provider, no retry on the same one (a wrong request shape must not turn scanning off)    |
+| Gemini or Groq 4xx                                                                                      | Stop the chain: the input itself is wrong, so there is nothing left to try                    |
 | Image type the provider cannot read (HEIC)                                                              | Skip the provider (Claude, OpenAI and Groq take JPEG / PNG / GIF / WebP; Gemini takes more)   |
 | Every provider is skipped by the breaker                                                                | Try them anyway                                                                               |
 | Reply fails the zod schema                                                                              | One repair call with the issues, then `invalid_output`                                        |
