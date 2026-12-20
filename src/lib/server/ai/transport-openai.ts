@@ -2,7 +2,8 @@
  * OpenAI Chat Completions request and reply shapes (Groq speaks the same
  * reply format). HTTP, hosts, retries and failover stay in `transport.ts`.
  */
-import { AttemptError } from "./attempt-error";
+import { AttemptError, toNumber } from "./attempt-error";
+import { reasoningTokenBudget } from "./features";
 import { toStrictJsonSchema } from "./json-schema";
 import type { AiPart, HttpCall, TransportRequest } from "./transport";
 
@@ -33,7 +34,7 @@ export function openAiCall(
     headers: { Authorization: `Bearer ${key}` },
     body: JSON.stringify({
       model,
-      max_completion_tokens: request.route.maxOutputTokens * 2,
+      max_completion_tokens: reasoningTokenBudget(request.route),
       reasoning_effort: "low",
       response_format: request.responseSchema
         ? {
@@ -65,12 +66,8 @@ export function parseChatReply(body: unknown) {
   return {
     text: content.trim(),
     usage: {
-      inputTokens: toCount(typed?.usage?.prompt_tokens),
-      outputTokens: toCount(typed?.usage?.completion_tokens),
+      inputTokens: toNumber(typed?.usage?.prompt_tokens),
+      outputTokens: toNumber(typed?.usage?.completion_tokens),
     },
   };
-}
-
-function toCount(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

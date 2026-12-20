@@ -69,7 +69,6 @@ export function isAiConfigured(): boolean {
   return getConfiguredProviders().length > 0;
 }
 
-/** The assistant tool loop is Gemini-only until the Claude and OpenAI tool-loop adapter lands. */
 export function isAssistantConfigured(): boolean {
   return getGeminiApiKeys().length > 0;
 }

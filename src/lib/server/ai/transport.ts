@@ -6,7 +6,7 @@
  * and `transport-openai.ts`. Feature code calls `generateStructured` in
  * `client.ts`, never this file directly.
  */
-import { AttemptError, type FailureKind } from "./attempt-error";
+import { AttemptError, toNumber, type FailureKind } from "./attempt-error";
 import {
   getAnthropicApiKey,
   getGeminiApiKeys,
@@ -35,7 +35,6 @@ const CHAT_IMAGE_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-/** Free keys get one retry; paid providers fail over at once. */
 const ATTEMPTS_PER_KEY: Record<AiProvider, number> = {
   anthropic: 1,
   openai: 1,
@@ -164,7 +163,6 @@ const keyCursor: Record<AiProvider, number> = {
   gemini: 0,
   groq: 0,
 };
-/** Provider → timestamp until which it is skipped. */
 const breakerOpenUntil = new Map<AiProvider, number>();
 
 /** Test-only: key rotation and the credit breaker. */
@@ -265,10 +263,6 @@ async function withRetries<T>(
     }
   }
   throw lastError;
-}
-
-function toNumber(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
 interface ParsedReply {
@@ -480,7 +474,6 @@ export async function callModel(
   const startedAt = deps.now();
   const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
   const options = { timeoutMs: request.route.timeoutMs, deadline };
-  // If every provider is tripped, try them all anyway rather than go dark.
   const open = plans.filter(
     (plan) => (breakerOpenUntil.get(plan.step.provider) ?? 0) <= startedAt,
   );

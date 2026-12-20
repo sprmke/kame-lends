@@ -17,7 +17,6 @@ export type AiProvider = "anthropic" | "openai" | "gemini" | "groq";
 export interface ChainStep {
   provider: AiProvider;
   model: string;
-  /** USD per 1M tokens. Only feeds the cost estimate in `ai_usage_events`. */
   price: { inputPerM: number; outputPerM: number };
 }
 
@@ -43,8 +42,6 @@ export interface AiFeatureRoute {
  * Prices checked 2026-12-20 on the providers' pricing pages:
  * - Claude Sonnet 5.5: $2 in / $10 out per 1M tokens (platform.claude.com pricing).
  * - OpenAI gpt-5.5: $5 in / $30 out (developers.openai.com model page).
- * Claude first, then OpenAI: both are paid by the monthly API credits, so they
- * go ahead of the free Gemini keys, which run out.
  */
 export const AI_FEATURE_ROUTES: Record<AiFeature, AiFeatureRoute> = {
   receipt_extraction: {
@@ -77,8 +74,8 @@ export const AI_FEATURE_ROUTES: Record<AiFeature, AiFeatureRoute> = {
     timeoutMs: 30_000,
     deadlineMs: 55_000,
   },
-  // The tool loop speaks Gemini only. Claude and OpenAI need a tool-loop adapter
-  // (follow-up issue), so this chain stays Gemini.
+  // The tool loop speaks Gemini only until the Claude and OpenAI adapter in
+  // https://github.com/sprmke/kame-lends/issues/62 lands.
   assistant_chat: {
     chain: [
       {
@@ -122,6 +119,11 @@ export function resolveFeatureRoute(feature: AiFeature): AiFeatureRoute {
       return override ? { ...step, model: override } : step;
     }),
   };
+}
+
+/** Claude and OpenAI think before answering, and thinking tokens count against the output limit. */
+export function reasoningTokenBudget(route: AiFeatureRoute): number {
+  return route.maxOutputTokens * 2;
 }
 
 /** Model of a provider's step in the chain, or `""` when the route skips it. */

@@ -2,7 +2,8 @@
  * Anthropic Messages API request and reply shapes. HTTP, hosts, retries and
  * failover stay in `transport.ts`.
  */
-import { AttemptError } from "./attempt-error";
+import { AttemptError, toNumber } from "./attempt-error";
+import { reasoningTokenBudget } from "./features";
 import { toStrictJsonSchema } from "./json-schema";
 import type { HttpCall, TransportRequest } from "./transport";
 
@@ -25,7 +26,7 @@ export function anthropicCall(
     headers: { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION },
     body: JSON.stringify({
       model,
-      max_tokens: request.route.maxOutputTokens * 2,
+      max_tokens: reasoningTokenBudget(request.route),
       system: request.system,
       messages: [
         {
@@ -65,20 +66,19 @@ export function parseAnthropicReply(body: unknown) {
     usage?: { input_tokens?: unknown; output_tokens?: unknown };
   } | null;
   const text = (typed?.content ?? [])
-    .filter((block) => block.type === "text" && typeof block.text === "string")
-    .map((block) => block.text as string)
+    .flatMap((block) =>
+      block.type === "text" && typeof block.text === "string"
+        ? [block.text]
+        : [],
+    )
     .join("")
     .trim();
   if (!text) throw new AttemptError("empty");
   return {
     text,
     usage: {
-      inputTokens: toCount(typed?.usage?.input_tokens),
-      outputTokens: toCount(typed?.usage?.output_tokens),
+      inputTokens: toNumber(typed?.usage?.input_tokens),
+      outputTokens: toNumber(typed?.usage?.output_tokens),
     },
   };
-}
-
-function toCount(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
