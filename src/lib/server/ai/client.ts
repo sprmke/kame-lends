@@ -168,6 +168,10 @@ export async function generateStructured<Ctx, T>(
   let usage: TransportUsage = { inputTokens: 0, outputTokens: 0 };
   let costUsd = 0;
   let last: TransportResult | null = null;
+  const onWastedUsage = (provider: AiProvider, wasted: TransportUsage) => {
+    usage = addUsage(usage, wasted);
+    costUsd += estimateCostUsd(route, provider, wasted);
+  };
 
   try {
     const first = await deps.callModel({
@@ -175,6 +179,7 @@ export async function generateStructured<Ctx, T>(
       system,
       parts: options.parts,
       responseSchema: options.responseSchema,
+      onWastedUsage,
     });
     last = first;
     usage = addUsage(usage, first.usage);
@@ -193,6 +198,7 @@ export async function generateStructured<Ctx, T>(
           },
         ],
         responseSchema: options.responseSchema,
+        onWastedUsage,
       });
       last = repair;
       usage = addUsage(usage, repair.usage);

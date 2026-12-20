@@ -182,6 +182,81 @@ describe("provider chain", () => {
     });
   });
 
+  describe("tokens billed for empty replies", () => {
+    const claudeEmpty = () => ({
+      ...claudeOk(),
+      json: async () => ({
+        content: [{ type: "thinking", thinking: "" }],
+        stop_reason: "max_tokens",
+        usage: { input_tokens: 1500, output_tokens: 700 },
+      }),
+    });
+    const openAiEmpty = () => ({
+      ...openAiOk(),
+      json: async () => ({
+        choices: [{ message: { role: "assistant", content: "" } }],
+        usage: { prompt_tokens: 1100, completion_tokens: 400 },
+      }),
+    });
+
+    it("reports Claude's and OpenAI's spent tokens before the chain moves on", async () => {
+      process.env.ANTHROPIC_API_KEY = "a";
+      process.env.OPENAI_API_KEY = "o";
+      process.env.GEMINI_API_KEY = "g";
+      const { fetchMock, deps } = setup();
+      fetchMock.mockImplementation(async (url: string) => {
+        if (String(url).includes("anthropic")) return claudeEmpty();
+        if (String(url).includes("openai")) return openAiEmpty();
+        return geminiOk();
+      });
+      const wasted: Array<[string, unknown]> = [];
+
+      const result = await callModel(
+        {
+          ...request,
+          onWastedUsage: (provider, usage) => wasted.push([provider, usage]),
+        },
+        deps,
+      );
+
+      expect(result.provider).toBe("gemini");
+      expect(wasted).toEqual([
+        ["anthropic", { inputTokens: 1500, outputTokens: 700 }],
+        ["openai", { inputTokens: 1100, outputTokens: 400 }],
+      ]);
+    });
+
+    it("reports the spend even when every provider fails", async () => {
+      process.env.ANTHROPIC_API_KEY = "a";
+      const { fetchMock, deps } = setup();
+      fetchMock.mockResolvedValue(claudeEmpty());
+      const onWastedUsage = vi.fn();
+
+      await expect(
+        callModel({ ...request, onWastedUsage }, deps),
+      ).rejects.toMatchObject({ code: "provider_error" });
+      expect(onWastedUsage).toHaveBeenCalledOnce();
+      expect(onWastedUsage).toHaveBeenCalledWith("anthropic", {
+        inputTokens: 1500,
+        outputTokens: 700,
+      });
+    });
+
+    it("reports nothing for failures that bill no tokens", async () => {
+      process.env.ANTHROPIC_API_KEY = "a";
+      process.env.GEMINI_API_KEY = "g";
+      const { fetchMock, deps } = setup();
+      fetchMock.mockImplementation(async (url: string) =>
+        String(url).includes("anthropic")
+          ? anthropicError(529, "overloaded_error")
+          : geminiOk(),
+      );
+      const onWastedUsage = vi.fn();
+      await callModel({ ...request, onWastedUsage }, deps);
+      expect(onWastedUsage).not.toHaveBeenCalled();
+    });
+  });
+
   describe("OpenAI transport", () => {
     it("sends a strict json_schema chat request with a data URI image", async () => {
       process.env.OPENAI_API_KEY = "oai-key";

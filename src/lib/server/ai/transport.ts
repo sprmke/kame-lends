@@ -63,6 +63,11 @@ export interface TransportRequest {
   /** Gemini `responseSchema` (OpenAPI subset). Groq gets JSON mode only. */
   responseSchema?: Record<string, unknown>;
   deadlineMs?: number;
+  /**
+   * Called for every attempt that was billed but returned an unusable (empty)
+   * reply, so the caller can meter tokens that never became a result.
+   */
+  onWastedUsage?: (provider: AiProvider, usage: TransportUsage) => void;
 }
 
 export interface TransportUsage {
@@ -235,7 +240,11 @@ async function withRetries<T>(
   keys: string[],
   build: (key: string) => HttpCall,
   parse: (body: unknown) => T,
-  options: { timeoutMs: number; deadline: number },
+  options: {
+    timeoutMs: number;
+    deadline: number;
+    onWastedUsage?: (usage: TransportUsage) => void;
+  },
   deps: TransportDeps,
 ): Promise<T> {
   const start = nextKeyStartIndex(provider, keys.length);
@@ -258,6 +267,7 @@ async function withRetries<T>(
       } catch (error) {
         lastError =
           error instanceof AttemptError ? error : new AttemptError("server");
+        if (lastError.usage) options.onWastedUsage?.(lastError.usage);
         if (lastError.kind === "bad_request") throw lastError;
         if (!lastError.retryable) break;
         if (attempt < attempts - 1) {
@@ -479,7 +489,6 @@ export async function callModel(
 
   const startedAt = deps.now();
   const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
-  const options = { timeoutMs: request.route.timeoutMs, deadline };
   const open = plans.filter(
     (plan) => (breakerOpenUntil.get(plan.step.provider) ?? 0) <= startedAt,
   );
@@ -488,6 +497,12 @@ export async function callModel(
 
   for (const plan of runnable) {
     const { provider, model } = plan.step;
+    const options = {
+      timeoutMs: request.route.timeoutMs,
+      deadline,
+      onWastedUsage: (usage: TransportUsage) =>
+        request.onWastedUsage?.(provider, usage),
+    };
     try {
       const reply = await withRetries(
         provider,

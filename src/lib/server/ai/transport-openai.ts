@@ -60,14 +60,12 @@ export function parseChatReply(body: unknown) {
     usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
   } | null;
   const content = typed?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new AttemptError("empty");
-  }
-  return {
-    text: content.trim(),
-    usage: {
-      inputTokens: toNumber(typed?.usage?.prompt_tokens),
-      outputTokens: toNumber(typed?.usage?.completion_tokens),
-    },
+  const usage = {
+    inputTokens: toNumber(typed?.usage?.prompt_tokens),
+    outputTokens: toNumber(typed?.usage?.completion_tokens),
   };
+  if (typeof content !== "string" || !content.trim()) {
+    throw new AttemptError("empty", null, null, usage);
+  }
+  return { text: content.trim(), usage };
 }

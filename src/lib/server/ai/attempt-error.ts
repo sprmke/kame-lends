@@ -12,12 +12,22 @@ export type FailureKind =
   | "server"
   | "empty";
 
-/** One failed HTTP attempt against one provider. Never leaves `transport.ts`. */
+export interface AttemptUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * One failed HTTP attempt against one provider. Never leaves `transport.ts`.
+ * `usage` is set when the provider answered (and billed) but the reply was
+ * unusable, so the spend can still be metered.
+ */
 export class AttemptError extends Error {
   constructor(
     readonly kind: FailureKind,
     readonly status: number | null = null,
     readonly retryAfter: string | null = null,
+    readonly usage: AttemptUsage | null = null,
   ) {
     super(kind);
   }

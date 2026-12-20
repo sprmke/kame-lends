@@ -22,6 +22,7 @@ import {
   parseJsonReply,
   type GenerateStructuredOptions,
 } from "./client";
+import { AiGatewayError } from "./errors";
 import { definePrompt } from "./prompt";
 import { countRecentCalls, recordAiUsage } from "./usage";
 import { getCachedResult, setCachedResult } from "./cache";
@@ -117,6 +118,55 @@ describe("generateStructured", () => {
         inputTokens: 2000,
         outputTokens: 200,
         estCostUsd: 0.00355,
+      }),
+    );
+  });
+
+  it("meters tokens spent on empty replies, on success and on failure", async () => {
+    const wasteThen = (result: unknown) =>
+      vi.fn(
+        async (
+          request: Parameters<typeof import("./transport").callModel>[0],
+        ) => {
+          request.onWastedUsage?.("anthropic", {
+            inputTokens: 1500,
+            outputTokens: 700,
+          });
+          request.onWastedUsage?.("openai", {
+            inputTokens: 1000,
+            outputTokens: 100,
+          });
+          if (result instanceof Error) throw result;
+          return result as TransportResult;
+        },
+      );
+
+    await generateStructured(options(), {
+      callModel: wasteThen(reply('{"amount": 1}', "gemini")),
+    });
+    // Claude 1500 in x $2/M + 700 out x $10/M = $0.01
+    // OpenAI 1000 in x $5/M + 100 out x $30/M = $0.008
+    // Gemini 1000 in + 100 out = $0.00055
+    expect(recordAiUsage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        status: "success",
+        inputTokens: 3500,
+        outputTokens: 900,
+        estCostUsd: expect.closeTo(0.01855, 6),
+      }),
+    );
+
+    await expect(
+      generateStructured(options(), {
+        callModel: wasteThen(new AiGatewayError("provider_error")),
+      }),
+    ).rejects.toMatchObject({ code: "provider_error" });
+    expect(recordAiUsage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        status: "error",
+        inputTokens: 2500,
+        outputTokens: 800,
+        estCostUsd: expect.closeTo(0.018, 6),
       }),
     );
   });

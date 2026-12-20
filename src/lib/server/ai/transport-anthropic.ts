@@ -73,12 +73,10 @@ export function parseAnthropicReply(body: unknown) {
     )
     .join("")
     .trim();
-  if (!text) throw new AttemptError("empty");
-  return {
-    text,
-    usage: {
-      inputTokens: toNumber(typed?.usage?.input_tokens),
-      outputTokens: toNumber(typed?.usage?.output_tokens),
-    },
+  const usage = {
+    inputTokens: toNumber(typed?.usage?.input_tokens),
+    outputTokens: toNumber(typed?.usage?.output_tokens),
   };
+  if (!text) throw new AttemptError("empty", null, null, usage);
+  return { text, usage };
 }

@@ -42,7 +42,7 @@ Gemini and Groq keep their retry: one retry on the same key, then the next key. 
 | Credits or quota exhausted (Claude 400 "credit balance is too low" or 402, OpenAI `insufficient_quota`) | Next provider, and skip this one for 10 minutes (in-memory, per server instance)              |
 | 429, 5xx (incl. Claude 529), timeout, network                                                           | Gemini and Groq: retry once with backoff, then next. Claude and OpenAI: next provider at once |
 | 401 / 403 / Gemini 400 `API_KEY_INVALID`                                                                | Next key, then next provider                                                                  |
-| Empty reply (safety block, refusal)                                                                     | Next key, then next provider                                                                  |
+| Empty reply (safety block, refusal)                                                                     | Next key, then next provider; tokens the provider billed are still metered                    |
 | Claude or OpenAI 4xx (bad request, retired model)                                                       | Next provider, no retry on the same one (a wrong request shape must not turn scanning off)    |
 | Gemini or Groq 4xx                                                                                      | Stop the chain: the input itself is wrong, so there is nothing left to try                    |
 | Image type the provider cannot read (HEIC)                                                              | Skip the provider (Claude, OpenAI and Groq take JPEG / PNG / GIF / WebP; Gemini takes more)   |
@@ -65,7 +65,7 @@ One deadline (`deadlineMs`, 55s) covers the whole chain; each attempt gets `min(
 | `AI_ASSISTANT_ROLLOUT`                | `owner`        | `owner` (admin role) or `all`                                                              |
 | `AI_DISABLED_TOOLS`                   | none           | Comma list of assistant tool names                                                         |
 | `AI_ASSISTANT_DAILY_TURNS_PER_USER`   | `60`           | User questions per rolling 24h; `0` = unlimited                                            |
-| `AI_DAILY_COST_USD_PER_USER`          | `1`            | Estimated USD per user per rolling 24h; `0` = unlimited                                    |
+| `AI_DAILY_COST_USD_PER_USER`          | `1`            | Assistant spend per user per rolling 24h (`assistant_chat` rows only); `0` = unlimited     |
 | `AI_ASSISTANT_TURN_TOKEN_CEILING`     | `60000`        | Input + output tokens per turn                                                             |
 | `AI_ASSISTANT_RETENTION_DAYS`         | `90`           | Conversation retention before the lazy sweep                                               |
 
