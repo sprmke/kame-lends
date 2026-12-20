@@ -242,6 +242,31 @@ describe("provider chain", () => {
       });
     });
 
+    it("reports the tokens of an empty Gemini reply", async () => {
+      process.env.GEMINI_API_KEY = "g";
+      const { fetchMock, deps } = setup();
+      fetchMock.mockResolvedValue({
+        ...geminiOk(),
+        json: async () => ({
+          candidates: [{ finishReason: "MAX_TOKENS" }],
+          usageMetadata: {
+            promptTokenCount: 800,
+            candidatesTokenCount: 0,
+            thoughtsTokenCount: 500,
+          },
+        }),
+      });
+      const onWastedUsage = vi.fn();
+
+      await expect(
+        callModel({ ...request, onWastedUsage }, deps),
+      ).rejects.toMatchObject({ code: "provider_error" });
+      expect(onWastedUsage).toHaveBeenCalledWith("gemini", {
+        inputTokens: 800,
+        outputTokens: 500,
+      });
+    });
+
     it("reports nothing for failures that bill no tokens", async () => {
       process.env.ANTHROPIC_API_KEY = "a";
       process.env.GEMINI_API_KEY = "g";

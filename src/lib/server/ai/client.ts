@@ -7,7 +7,9 @@ import { buildCacheKey, getCachedResult, setCachedResult } from "./cache";
 import {
   getDailyCallLimit,
   getDisabledFeatures,
+  getConfiguredProviders,
   isAiConfigured,
+  isAssistantConfigured,
   isAiKillSwitchOn,
   isResponseCacheEnabled,
 } from "./config";
@@ -57,7 +59,10 @@ const defaultDeps: ClientDeps = { callModel };
 
 /** Throws `disabled` / `not_configured` when the feature cannot run right now. */
 export function assertFeatureEnabled(feature: AiFeature): void {
-  if (!isAiConfigured()) {
+  // The assistant tool loop only speaks Gemini; Claude or OpenAI keys alone do not run it.
+  const configured =
+    feature === "assistant_chat" ? isAssistantConfigured() : isAiConfigured();
+  if (!configured) {
     throw new AiGatewayError("not_configured", "No AI provider keys");
   }
   if (isAiKillSwitchOn() || getDisabledFeatures().has(feature)) {
@@ -176,25 +181,34 @@ export async function generateStructured<Ctx, T>(
   /** Providers whose reply was still invalid after the repair call. */
   const failed: AiProvider[] = [];
   let issues = "";
+  const configured = new Set(getConfiguredProviders());
+  const providersLeft = () =>
+    route.chain.some(
+      (step) =>
+        configured.has(step.provider) && !failed.includes(step.provider),
+    );
+  /** One absolute deadline: every call, repairs included, gets only what is left. */
+  const remainingMs = () => route.deadlineMs - (Date.now() - startedAt);
 
   try {
     let accepted: { data: T; answer: TransportResult } | null = null;
 
     // Each round fails at least one provider, so the chain bounds the loop.
-    for (let round = 0; round < route.chain.length && !accepted; round += 1) {
-      // One deadline covers every call of this generation, repairs included.
-      const deadlineMs = route.deadlineMs - (Date.now() - startedAt);
-      if (round > 0 && deadlineMs <= 1_000) break;
+    while (!accepted && providersLeft()) {
+      if (last && remainingMs() <= 1_000) break;
       const request = {
         route,
         system,
         responseSchema: options.responseSchema,
-        skipProviders: [...failed],
-        deadlineMs,
         onWastedUsage,
       };
 
-      const first = await deps.callModel({ ...request, parts: options.parts });
+      const first = await deps.callModel({
+        ...request,
+        parts: options.parts,
+        skipProviders: [...failed],
+        deadlineMs: remainingMs(),
+      });
       last = first;
       usage = addUsage(usage, first.usage);
       costUsd += estimateCostUsd(route, first.provider, first.usage);
@@ -202,25 +216,36 @@ export async function generateStructured<Ctx, T>(
       let answer = first;
 
       if (!result.ok) {
-        const repair = await deps.callModel({
-          ...request,
-          parts: [
-            ...options.parts,
-            {
-              type: "text",
-              text: `Your previous reply did not match the required JSON schema (${result.issues}). Reply again with only the corrected JSON object.`,
-            },
-          ],
-        });
-        last = repair;
-        answer = repair;
-        usage = addUsage(usage, repair.usage);
-        costUsd += estimateCostUsd(route, repair.provider, repair.usage);
-        result = validate(schema, repair.text);
-        if (!result.ok) {
-          issues = result.issues;
-          failed.push(first.provider);
-          if (repair.provider !== first.provider) failed.push(repair.provider);
+        issues = result.issues;
+        failed.push(first.provider);
+        // The repair goes back to the provider that wrote the invalid reply.
+        const repairSkips = route.chain
+          .map((step) => step.provider)
+          .filter((provider) => provider !== first.provider);
+        if (remainingMs() > 1_000) {
+          try {
+            const repair = await deps.callModel({
+              ...request,
+              parts: [
+                ...options.parts,
+                {
+                  type: "text",
+                  text: `Your previous reply did not match the required JSON schema (${issues}). Reply again with only the corrected JSON object.`,
+                },
+              ],
+              skipProviders: repairSkips,
+              deadlineMs: remainingMs(),
+            });
+            last = repair;
+            answer = repair;
+            usage = addUsage(usage, repair.usage);
+            costUsd += estimateCostUsd(route, repair.provider, repair.usage);
+            result = validate(schema, repair.text);
+            if (!result.ok) issues = result.issues;
+          } catch (error) {
+            // The provider failed on the repair; the next one still gets its turn.
+            if (!isAiGatewayError(error)) throw error;
+          }
         }
       }
 

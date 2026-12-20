@@ -309,16 +309,14 @@ function parseGeminiReply(body: unknown): ParsedReply {
     .map((part) => part.text as string)
     .join("")
     .trim();
-  if (!text) throw new AttemptError("empty");
   const meta = typed?.usageMetadata ?? {};
-  return {
-    text,
-    usage: {
-      inputTokens: toNumber(meta.promptTokenCount),
-      outputTokens:
-        toNumber(meta.candidatesTokenCount) + toNumber(meta.thoughtsTokenCount),
-    },
+  const usage = {
+    inputTokens: toNumber(meta.promptTokenCount),
+    outputTokens:
+      toNumber(meta.candidatesTokenCount) + toNumber(meta.thoughtsTokenCount),
   };
+  if (!text) throw new AttemptError("empty", null, null, usage);
+  return { text, usage };
 }
 
 /** Gemini 2.5 uses a token budget; Gemini 3 uses a reasoning level. */

@@ -18,7 +18,9 @@ vi.mock("./cache", async () => {
 });
 
 import {
+  assertFeatureEnabled,
   generateStructured,
+  runAgentTurn,
   parseJsonReply,
   type GenerateStructuredOptions,
 } from "./client";
@@ -274,9 +276,10 @@ describe("generateStructured", () => {
       "api.anthropic.com",
       "api.openai.com",
     ]);
+    // The repair goes back to Claude only; the next round leaves Claude out.
     expect(callModel.mock.calls.map((call) => call[0].skipProviders)).toEqual([
       [],
-      [],
+      ["openai", "gemini", "groq"],
       ["anthropic"],
     ]);
     // Claude 2 x (1000 in, 100 out) = $0.006, OpenAI 1000 in + 100 out = $0.008
@@ -292,6 +295,11 @@ describe("generateStructured", () => {
   });
 
   it("gives up with invalid_output once every provider returned invalid output", async () => {
+    Object.assign(process.env, {
+      ANTHROPIC_API_KEY: "a",
+      OPENAI_API_KEY: "o",
+      GROQ_API_KEY: "q",
+    });
     const providers = ["anthropic", "openai", "gemini", "groq"] as const;
     const callModel = vi.fn(
       async (request: { skipProviders?: readonly string[] }) =>
@@ -306,6 +314,68 @@ describe("generateStructured", () => {
     ).rejects.toMatchObject({ code: "invalid_output" });
     // A first call and a repair for each of the four providers, then stop.
     expect(callModel).toHaveBeenCalledTimes(8);
+  });
+
+  it("keeps the validation issues when the only provider stays invalid", async () => {
+    const callModel = vi.fn().mockResolvedValue(reply('{"amount": "lots"}'));
+
+    await expect(
+      generateStructured(options(), { callModel }),
+    ).rejects.toMatchObject({
+      code: "invalid_output",
+      message: expect.stringContaining("amount"),
+    });
+    expect(callModel).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries the next provider when the repair call itself fails", async () => {
+    process.env.OPENAI_API_KEY = "o";
+    const callModel = vi
+      .fn()
+      .mockResolvedValueOnce(reply("not json", "gemini"))
+      .mockRejectedValueOnce(new AiGatewayError("timeout"))
+      .mockResolvedValueOnce(reply('{"amount": 3}', "openai"));
+
+    const result = await generateStructured(options(), { callModel });
+
+    expect(result).toMatchObject({ data: { amount: 3 }, provider: "openai" });
+    expect(callModel.mock.calls[2][0].skipProviders).toEqual(["gemini"]);
+  });
+
+  describe("one deadline for the whole call", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function slowFirstAnswer(spentMs: number) {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-12-20T00:00:00Z"));
+      return vi
+        .fn()
+        .mockImplementationOnce(async () => {
+          vi.setSystemTime(Date.now() + spentMs);
+          return reply("not json");
+        })
+        .mockResolvedValueOnce(reply('{"amount": 4}'));
+    }
+
+    it("hands the repair only the time that is left", async () => {
+      const callModel = slowFirstAnswer(50_000);
+
+      await generateStructured(options(), { callModel });
+
+      expect(callModel.mock.calls[0][0].deadlineMs).toBe(55_000);
+      expect(callModel.mock.calls[1][0].deadlineMs).toBe(5_000);
+    });
+
+    it("skips the repair when the first call used the whole budget", async () => {
+      const callModel = slowFirstAnswer(54_500);
+
+      await expect(
+        generateStructured(options(), { callModel }),
+      ).rejects.toMatchObject({ code: "invalid_output" });
+      expect(callModel).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("throws invalid_output after the repair also fails and records the error", async () => {
@@ -356,6 +426,20 @@ describe("generateStructured", () => {
     delete process.env.GEMINI_API_KEY;
     await expect(
       generateStructured(options(), { callModel: vi.fn() }),
+    ).rejects.toMatchObject({ code: "not_configured" });
+  });
+
+  it("does not run the assistant on Claude or OpenAI keys alone", async () => {
+    delete process.env.GEMINI_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "ant-key";
+    process.env.OPENAI_API_KEY = "oai-key";
+
+    expect(() => assertFeatureEnabled("receipt_extraction")).not.toThrow();
+    expect(() => assertFeatureEnabled("assistant_chat")).toThrowError(
+      expect.objectContaining({ code: "not_configured" }),
+    );
+    await expect(
+      runAgentTurn({} as Parameters<typeof runAgentTurn>[0]),
     ).rejects.toMatchObject({ code: "not_configured" });
   });
 
