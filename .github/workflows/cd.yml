@@ -54,16 +54,26 @@ jobs:
         # @sveltejs/kit 2.x has no patch for GHSA-3r8g-jcqq-3p5j (fixed in 3.1.1 only).
         run: bun audit --audit-level=high --ignore GHSA-vfj7-8cjw-p6xm --ignore GHSA-3r8g-jcqq-3p5j
 
+  ref-gate:
+    name: Ref gate
+    runs-on: ubuntu-latest
+    permissions: {}
+    # Expressions compare strings without case, so `github.ref == 'refs/heads/main'` also passes a branch named
+    # `Main`. This job compares exactly and holds no secrets; the production jobs run only on its yes.
+    outputs:
+      exact: ${{ steps.ref.outputs.exact }}
+    steps:
+      - id: ref
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "exact=true"; else echo "exact=false"; fi >> "$GITHUB_OUTPUT"
+
   migrate:
     name: Migrate
-    needs: quality
+    needs: [quality, ref-gate]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: needs.ref-gate.outputs.exact == 'true'
     environment: production
     steps:
-      # Expressions compare without case, so the `if` above also passes a `Main` branch; this check is exact.
-      - name: Only refs/heads/main
-        run: test "$GITHUB_REF" = "refs/heads/main"
       - uses: actions/checkout@v4
       - name: Install psql
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
@@ -78,14 +88,11 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: migrate
+    needs: [migrate, ref-gate]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: needs.ref-gate.outputs.exact == 'true'
     environment: production
     steps:
-      # Expressions compare without case, so the `if` above also passes a `Main` branch; this check is exact.
-      - name: Only refs/heads/main
-        run: test "$GITHUB_REF" = "refs/heads/main"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
