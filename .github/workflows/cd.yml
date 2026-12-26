@@ -61,6 +61,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: production
     steps:
+      # Expressions compare without case, so the `if` above also passes a `Main` branch; this check is exact.
+      - name: Only refs/heads/main
+        run: test "$GITHUB_REF" = "refs/heads/main"
       - uses: actions/checkout@v4
       - name: Install psql
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
@@ -80,6 +83,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: production
     steps:
+      # Expressions compare without case, so the `if` above also passes a `Main` branch; this check is exact.
+      - name: Only refs/heads/main
+        run: test "$GITHUB_REF" = "refs/heads/main"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
