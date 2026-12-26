@@ -9,56 +9,73 @@ Kame Lends uses AI to **pre-fill forms**, never to save data by itself. A person
 ```
 feature (receipt-extraction.ts)        assistant (agent/turn.ts)
   → client.ts       kill switch · daily cap · cache · zod validation + 1 repair retry · metering
-    → transport.ts  only file that calls providers · timeouts · retries · key rotation · Groq fallback · tools · SSE
-      → Gemini (primary) / Groq (fallback)
+    → transport.ts  only file that names providers · timeouts · retries · key rotation · provider chain · credit breaker · tools · SSE
+      → Claude → OpenAI → Gemini → Groq (receipts) · Gemini (assistant)
 ```
 
-| File (`src/lib/server/ai/`) | Role                                                                                                                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config.ts`                 | Env: keys, `AI_ENABLED`, `AI_DISABLED_FEATURES`, `AI_DAILY_CALLS_PER_USER`, `AI_RESPONSE_CACHE_DISABLED`; assistant caps/rollout; `getAiStatus()`                                                  |
-| `features.ts`               | Feature ids and routing: model, fallback model, `maxOutputTokens`, thinking level, timeout, prices, env model override                                                                             |
-| `transport.ts`              | Gemini REST (`x-goog-api-key` header), Groq OpenAI-compatible; 2 attempts per key, jittered backoff honoring `retry-after`, 55s whole-call budget; `callModelWithTools` and `streamModelWithTools` |
-| `client.ts`                 | `generateStructured()` for structured features; `runAgentTurn()` for agent profiles                                                                                                                |
-| `agent/*`                   | Bounded loop, context, registry, facts/number tokens, verifier, SSE encoder, thread memory                                                                                                         |
-| `tools/*`                   | Read-only assistant tools. Guarded by `check:ai-tools`                                                                                                                                             |
-| `prompt.ts`, `prompts/*.ts` | Versioned prompts (`id` + `version`), `DOCUMENT_INJECTION_RULE`                                                                                                                                    |
-| `usage.ts`                  | `ai_usage_events` row + one structured log line per call; daily turn/cost helpers                                                                                                                  |
-| `cache.ts`                  | `ai_response_cache` (sha256 of user + prompt@version + model + input), 30-day TTL, lazy sweep                                                                                                      |
-| `errors.ts`                 | `AiGatewayError` codes and friendly messages                                                                                                                                                       |
+Each feature has an ordered **provider chain** in `features.ts`. A provider with no key is dropped, so with only `GEMINI_API_KEY(S)` set the chain is just Gemini, as before. Claude and OpenAI go first because they are paid from the monthly API credits; the free Gemini keys are the safety net that runs out. The assistant tool loop still speaks Gemini only (a Claude and OpenAI tool-loop adapter is a follow-up), so its chain is Gemini, and the server guard (`assertFeatureEnabled`) rejects assistant requests with `not_configured` unless a Gemini key is set, even when Claude or OpenAI keys are present.
+
+| File (`src/lib/server/ai/`) | Role                                                                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `config.ts`                 | Env: keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY(S)`, `GROQ_API_KEY`), `AI_ENABLED`, `AI_DISABLED_FEATURES`, `AI_DAILY_CALLS_PER_USER`, `AI_RESPONSE_CACHE_DISABLED`; assistant caps/rollout; `getAiStatus()` |
+| `features.ts`               | Feature ids and the provider chain: model and price per step, `maxOutputTokens`, thinking level, per-attempt timeout, whole-call `deadlineMs`, env model overrides                                                             |
+| `transport.ts`              | Provider hosts, key rotation, retries, the chain loop with failover and the credit breaker, one whole-call deadline; `callModelWithTools` and `streamModelWithTools` (Gemini)                                                  |
+| `transport-anthropic.ts`    | Anthropic Messages request (`x-api-key`, base64 image blocks, `output_config.format` JSON schema) and reply parsing                                                                                                            |
+| `transport-openai.ts`       | OpenAI Chat Completions request (`json_schema` strict, `image_url` data URIs) and reply parsing, shared with Groq                                                                                                              |
+| `json-schema.ts`            | Converts the Gemini response schema to strict JSON Schema for Claude and OpenAI                                                                                                                                                |
+| `client.ts`                 | `generateStructured()` for structured features; `runAgentTurn()` for agent profiles                                                                                                                                            |
+| `agent/*`                   | Bounded loop, context, registry, facts/number tokens, verifier, SSE encoder, thread memory                                                                                                                                     |
+| `tools/*`                   | Read-only assistant tools. Guarded by `check:ai-tools`                                                                                                                                                                         |
+| `prompt.ts`, `prompts/*.ts` | Versioned prompts (`id` + `version`), `DOCUMENT_INJECTION_RULE`                                                                                                                                                                |
+| `usage.ts`                  | `ai_usage_events` row + one structured log line per call; daily turn/cost helpers                                                                                                                                              |
+| `cache.ts`                  | `ai_response_cache` (sha256 of user + prompt@version + model + input), 30-day TTL, lazy sweep                                                                                                                                  |
+| `errors.ts`                 | `AiGatewayError` codes and friendly messages                                                                                                                                                                                   |
 
 `scripts/check-ai-gateway.mjs` (`bun run check:ai-gateway`, CI and CD) fails if a provider host appears outside `transport.ts` or an API key is put in a URL query string. `scripts/check-ai-tools.mjs` (`bun run check:ai-tools`) fails if a tool under `src/lib/server/ai/tools/` writes to the DB, calls `fetch`, reads fs/env, or declares a non-read capability.
 
 ## Retry and fallback rules
 
-| Failure                           | Action                                                 |
-| --------------------------------- | ------------------------------------------------------ |
-| Timeout, network, 429, 5xx        | Retry same key once with backoff                       |
-| 401 / 403 / 400 `API_KEY_INVALID` | Next key, no retry                                     |
-| Other 400                         | Stop Gemini, try Groq if allowed                       |
-| Empty reply (e.g. safety block)   | Next key                                               |
-| All Gemini keys fail              | Groq (JPEG / PNG / GIF / WebP only)                    |
-| Reply fails the zod schema        | One repair call with the issues, then `invalid_output` |
+Gemini and Groq keep their retry: one retry on the same key, then the next key. Claude and OpenAI have one key and get one attempt; the chain moves on at once.
+
+| Failure                                                                                                 | Action                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Credits or quota exhausted (Claude 400 "credit balance is too low" or 402, OpenAI `insufficient_quota`) | Next provider, and skip this one for 10 minutes (in-memory, per server instance)                                                                                                     |
+| 429, 5xx (incl. Claude 529), timeout, network                                                           | Gemini and Groq: retry once with backoff, then next. Claude and OpenAI: next provider at once                                                                                        |
+| 401 / 403 / Gemini 400 `API_KEY_INVALID`                                                                | Next key, then next provider                                                                                                                                                         |
+| Empty reply (safety block, refusal)                                                                     | Next key, then next provider; tokens the provider billed are still metered                                                                                                           |
+| Claude or OpenAI 4xx (bad request, retired model)                                                       | Next provider, no retry on the same one (a wrong request shape must not turn scanning off)                                                                                           |
+| Gemini or Groq 4xx                                                                                      | Stop the chain: the input itself is wrong, so there is nothing left to try                                                                                                           |
+| Image type the provider cannot read (HEIC)                                                              | Skip the provider (Claude, OpenAI and Groq take JPEG / PNG / GIF / WebP; Gemini takes more)                                                                                          |
+| Every provider is skipped by the breaker                                                                | Try them anyway                                                                                                                                                                      |
+| Reply fails the zod schema                                                                              | One repair call with the issues, sent to the provider that wrote the reply; still invalid: next provider (same checks), `invalid_output` (with the validation issues) after the last |
+
+One absolute deadline (`deadlineMs`, 55s) covers the whole call; the first call, the repair and every failover each get only the time that is left. Each attempt gets `min(timeoutMs, time left)`, and each provider's share is cut by 6 s for every later provider, so a slow Claude cannot use up the time Gemini needs. `ai_usage_events.provider` records the provider that answered and `fallback_used` is true when it was not the first one in the chain. Cost uses that provider's price.
 
 ## Controls
 
-| Env                                 | Default        | Effect                                                  |
-| ----------------------------------- | -------------- | ------------------------------------------------------- |
-| `AI_ENABLED`                        | on (with keys) | `false` turns every AI feature off                      |
-| `AI_DISABLED_FEATURES`              | none           | Comma list, e.g. `receipt_extraction`                   |
-| `AI_DAILY_CALLS_PER_USER`           | `300`          | Model calls per user per rolling 24h; `0` = unlimited   |
-| `AI_RESPONSE_CACHE_DISABLED`        | off            | `1` skips the cache                                     |
-| `AI_ASSISTANT_ROLLOUT`              | `owner`        | `owner` (admin role) or `all`                           |
-| `AI_DISABLED_TOOLS`                 | none           | Comma list of assistant tool names                      |
-| `AI_ASSISTANT_DAILY_TURNS_PER_USER` | `60`           | User questions per rolling 24h; `0` = unlimited         |
-| `AI_DAILY_COST_USD_PER_USER`        | `1`            | Estimated USD per user per rolling 24h; `0` = unlimited |
-| `AI_ASSISTANT_TURN_TOKEN_CEILING`   | `60000`        | Input + output tokens per turn                          |
-| `AI_ASSISTANT_RETENTION_DAYS`       | `90`           | Conversation retention before the lazy sweep            |
+| Env                                   | Default        | Effect                                                                                     |
+| ------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| `ANTHROPIC_API_KEY`                   | unset          | Adds Claude to the chain (first for receipts)                                              |
+| `OPENAI_API_KEY`                      | unset          | Adds OpenAI to the chain (second for receipts)                                             |
+| `<PROVIDER>_MODEL_OVERRIDE_<FEATURE>` | unset          | Swap one step's model without a deploy, e.g. `ANTHROPIC_MODEL_OVERRIDE_RECEIPT_EXTRACTION` |
+| `AI_ENABLED`                          | on (with keys) | `false` turns every AI feature off                                                         |
+| `AI_DISABLED_FEATURES`                | none           | Comma list, e.g. `receipt_extraction`                                                      |
+| `AI_DAILY_CALLS_PER_USER`             | `300`          | Model calls per user per rolling 24h; `0` = unlimited                                      |
+| `AI_RESPONSE_CACHE_DISABLED`          | off            | `1` skips the cache                                                                        |
+| `AI_ASSISTANT_ROLLOUT`                | `owner`        | `owner` (admin role) or `all`                                                              |
+| `AI_DISABLED_TOOLS`                   | none           | Comma list of assistant tool names                                                         |
+| `AI_ASSISTANT_DAILY_TURNS_PER_USER`   | `60`           | User questions per rolling 24h; `0` = unlimited                                            |
+| `AI_DAILY_COST_USD_PER_USER`          | `1`            | Assistant spend per user per rolling 24h (`assistant_chat` rows only); `0` = unlimited     |
+| `AI_ASSISTANT_TURN_TOKEN_CEILING`     | `60000`        | Input + output tokens per turn                                                             |
+| `AI_ASSISTANT_RETENTION_DAYS`         | `90`           | Conversation retention before the lazy sweep                                               |
 
 Per-path request rate limiting (`src/lib/server/rate-limit.ts`, 30/min/user) also covers `/api/ai/receipt-extraction` and `/api/ai/assistant`.
 
 ## Cost and privacy
 
-- Receipt extraction: `gemini-3.5-flash-lite` (replacement for the deprecated `gemini-2.5-flash`), thinking off, max 2048 output tokens. A compressed receipt (≤1600px) is roughly 1–2k input tokens, so about **$0.001 per scan**. Re-uploading the same image is a cache hit (no cost).
+- Receipt extraction chain (prices per 1M tokens in / out, checked 2026-12-20): `claude-sonnet-5-5` ($2 / $10), `gpt-5.5` ($5 / $30), `gemini-3.5-flash-lite` ($0.30 / $2.50), Llama 4 Scout on Groq ($0.11 / $0.34). A compressed receipt (≤1600px) is roughly 1–2k input tokens, so about **$0.01 per scan on Claude** and $0.001 on Gemini. Re-uploading the same image is a cache hit (no cost).
+- Claude and OpenAI are reasoning models: Claude runs with `effort: low` and no custom temperature, OpenAI with `reasoning_effort: low` and `max_completion_tokens`; both get twice the route's output budget for thinking tokens.
+- Claude and OpenAI API data is not used for training by default, which suits receipts better than the Gemini free tier.
 - Assistant: `gemini-3.8-flash`, thinking level `medium`, 6 rounds max. A turn is typically 2–3 rounds with a stable prefix, so roughly **one cent per turn** before caching. Caps stop runaway use.
 - `ai_usage_events` stores tokens, estimated USD, latency, provider, model, prompt id/version, status, error code, fallback, cache hit. No prompt or reply text, no names.
 - Logs print one JSON line (`ai.<feature>.<status>`) with the same fields. Receipt summaries are never logged.
@@ -80,7 +97,7 @@ group by 1, 2, 3 order by 1, 2, 3;
 
 For a conversational or non-interactive agent (briefing, reminder draft, contract summary):
 
-1. Add the feature id and route in `features.ts` (tools only work with Gemini for now).
+1. Add the feature id and route in `features.ts` (tools only work with Gemini for now, so the chain is a single Gemini step).
 2. Add a versioned prompt in `prompts/`, a toolset in `ai/tools/index.ts` (or a sibling), and a profile entry if it needs its own caps. Tools stay read-only until the three-tier write design exists.
 3. Call `runAgentTurn()` from the server, or `runAssistantLoop()` directly for a non-streaming job. Keep the context derived from the session.
 4. Reuse `ai_messages` with `agent = '<profile>'` for threads, or `ai_usage_events` only for one-shot jobs.

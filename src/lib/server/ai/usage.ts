@@ -74,7 +74,11 @@ export async function countAssistantTurns(userId: string): Promise<number> {
   }
 }
 
-/** Estimated USD spent by this user in the last 24h (cache hits included as 0). */
+/**
+ * Estimated USD the assistant cost this user in the last 24h (cache hits count
+ * as 0). Only `assistant_chat` rows count: receipt scans are billed to other
+ * budgets and must not use up the assistant's daily limit.
+ */
 export async function getDailyCostUsd(userId: string): Promise<number> {
   try {
     const [row] = await db
@@ -85,6 +89,7 @@ export async function getDailyCostUsd(userId: string): Promise<number> {
       .where(
         and(
           eq(aiUsageEvents.userId, userId),
+          eq(aiUsageEvents.feature, "assistant_chat"),
           gte(aiUsageEvents.createdAt, new Date(Date.now() - DAY_MS)),
         ),
       );

@@ -2,6 +2,8 @@
  * Typed errors for the AI gateway. Feature code catches `AiGatewayError` and maps
  * `code` to a friendly message with `aiErrorMessage` — never surface provider text.
  */
+import type { AiProvider } from "./features";
+
 export const AI_ERROR_CODES = [
   "not_configured",
   "disabled",
@@ -18,13 +20,13 @@ export type AiErrorCode = (typeof AI_ERROR_CODES)[number];
 
 export class AiGatewayError extends Error {
   readonly code: AiErrorCode;
-  readonly provider: "gemini" | "groq" | null;
+  readonly provider: AiProvider | null;
   readonly status: number | null;
 
   constructor(
     code: AiErrorCode,
     message?: string,
-    options: { provider?: "gemini" | "groq"; status?: number } = {},
+    options: { provider?: AiProvider; status?: number } = {},
   ) {
     super(message ?? code);
     this.name = "AiGatewayError";
