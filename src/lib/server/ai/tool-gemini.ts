@@ -10,33 +10,12 @@ import {
   textOf,
   type ChatMessage,
   type ChatPart,
+  type GeminiPart,
   type StreamDelta,
   type ToolRequest,
   type ToolStreamReader,
   type ToolTurn,
 } from "./tool-messages";
-
-/**
- * A Gemini content part. Field names mirror the REST shape so parts can be
- * echoed back to the model untouched (including `thoughtSignature`, which must
- * not be edited between tool rounds).
- */
-export interface GeminiPart {
-  text?: string;
-  thought?: boolean;
-  inlineData?: { mimeType: string; data: string };
-  functionCall?: {
-    id?: string;
-    name: string;
-    args?: Record<string, unknown>;
-  };
-  functionResponse?: {
-    id?: string;
-    name: string;
-    response: Record<string, unknown>;
-  };
-  thoughtSignature?: string;
-}
 
 export interface GeminiContent {
   role: "user" | "model";
@@ -103,7 +82,7 @@ export function toGeminiContents(messages: ChatMessage[]): GeminiContent[] {
     role: message.role === "assistant" ? "model" : "user",
     parts:
       message.native?.provider === "gemini"
-        ? (message.native.data as GeminiPart[]).map(pickWireFields)
+        ? message.native.data.map(pickWireFields)
         : message.parts.flatMap(geminiParts),
   }));
 }

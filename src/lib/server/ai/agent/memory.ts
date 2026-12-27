@@ -66,8 +66,8 @@ export function buildThreadHistory(
   const size = (message: ChatMessage) => textOf(message.parts).length;
   let total = contents.reduce((sum, message) => sum + size(message), 0);
   while (total > MAX_CHARS && contents.length > 2) {
-    const removed = contents.shift();
-    if (removed) total -= size(removed);
+    total -= size(contents[0]);
+    contents.shift();
   }
   return contents;
 }

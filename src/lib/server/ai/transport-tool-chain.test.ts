@@ -5,13 +5,12 @@ vi.mock("$lib/server/read-env", () => ({
 }));
 
 import { AI_FEATURE_ROUTES } from "./features";
-import type { ChatMessage } from "./tool-messages";
+import type { ChatMessage, StreamDelta } from "./tool-messages";
 import {
   CREDIT_BREAKER_WINDOW_MS,
   callModelWithTools,
   resetKeyRotationForTests,
   streamModelWithTools,
-  type StreamDelta,
   type ToolTransportRequest,
   type TransportDeps,
 } from "./transport";

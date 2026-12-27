@@ -18,8 +18,7 @@ import {
   type ToolTransportRequest,
 } from "./transport";
 import { AiGatewayError } from "./errors";
-import type { ChatMessage } from "./tool-messages";
-import type { GeminiPart } from "./tool-gemini";
+import type { ChatMessage, GeminiPart } from "./tool-messages";
 
 const route = AI_FEATURE_ROUTES.assistant_chat;
 

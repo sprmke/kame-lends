@@ -604,8 +604,6 @@ export async function callModel(
 /* Tool calling + streaming (assistant)                                       */
 /* -------------------------------------------------------------------------- */
 
-export type { StreamDelta } from "./tool-messages";
-
 export interface ToolTransportRequest extends ToolRequest {
   deadlineMs?: number;
   signal?: AbortSignal;
