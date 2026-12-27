@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { desc, eq } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import { loans } from "$lib/server/db/schema";
@@ -13,9 +13,16 @@ import {
   buildSavedPartySignaturesFromLoan,
   type SigningInvitationRecord,
 } from "$lib/loan-signing";
+import { getObjectAsDataUrl } from "$lib/server/storage/r2";
 import { renderLoanContractPdfBuffer } from "./render";
 import type { LoanContractData } from "$lib/loan-contract-data";
 import type { LoanWithInvestors } from "$lib/types";
+
+vi.mock("$lib/server/storage/r2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("$lib/server/storage/r2")>()),
+  isR2Configured: () => true,
+  getObjectAsDataUrl: vi.fn(),
+}));
 
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -100,6 +107,7 @@ describe("loan contract PDF", () => {
   });
 
   it("renders when party signatures are storage refs", async () => {
+    vi.mocked(getObjectAsDataUrl).mockResolvedValue(TINY_PNG);
     const data = fixtureContractData({
       borrowerESignatureUrl: "storage:uploads/user/signature.png",
     });
@@ -108,6 +116,9 @@ describe("loan contract PDF", () => {
       dummyLoan,
       customization,
       data,
+    );
+    expect(getObjectAsDataUrl).toHaveBeenCalledWith(
+      "uploads/user/signature.png",
     );
     expect(buffer.byteLength).toBeGreaterThan(1000);
   });
