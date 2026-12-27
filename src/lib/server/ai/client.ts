@@ -78,8 +78,9 @@ const PAID_PROVIDERS: ReadonlySet<AiProvider> = new Set([
 ]);
 
 /**
- * Call-count cap, plus the assistant's daily cost budget
- * (`AI_DAILY_COST_USD_PER_USER`) when a paid provider can answer this feature.
+ * Call-count cap, plus the daily cost budget (`AI_DAILY_COST_USD_PER_USER`)
+ * when a paid provider can answer this feature. The cost check is soft: it
+ * reads spend already recorded, so scans in flight can pass it together.
  */
 async function assertWithinDailyCap(
   userId: string,

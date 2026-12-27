@@ -46,7 +46,8 @@ const MAX_BACKOFF_MS = 4_000;
 /**
  * Claude and OpenAI request shapes are model-specific, so a 4xx from them (bad
  * request, retired model) moves on to the next provider. Gemini and Groq are
- * the last resorts: a 4xx there means the input itself is wrong.
+ * the last resorts: a 4xx there means the input itself is wrong, except a 404
+ * (retired model), which also moves on.
  */
 const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
 /**
@@ -477,7 +478,7 @@ function planFor(
 /**
  * Tries the route's chain in order. A provider that returns a credit or quota
  * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure moves on to the
- * next provider, except a Gemini or Groq 4xx, which stops the chain. One
+ * next provider, except a Gemini or Groq 4xx other than 404, which stops the chain. One
  * deadline covers every provider.
  */
 export async function callModel(

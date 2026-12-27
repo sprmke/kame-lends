@@ -494,14 +494,14 @@ describe("generateStructured", () => {
       await generateStructured(options(), { callModel });
 
       process.env.AI_DAILY_COST_USD_PER_USER = "0";
-      vi.mocked(getDailyCostUsd).mockResolvedValueOnce(999);
       await generateStructured(options(), { callModel });
       expect(callModel).toHaveBeenCalledTimes(2);
+      expect(getDailyCostUsd).toHaveBeenCalledTimes(1);
     });
 
     it("does not read the spend when the chain has no paid provider", async () => {
       delete process.env.ANTHROPIC_API_KEY;
-      vi.mocked(getDailyCostUsd).mockResolvedValue(50);
+      vi.mocked(getDailyCostUsd).mockResolvedValueOnce(50);
       const callModel = vi.fn().mockResolvedValue(reply('{"amount": 1}'));
 
       await generateStructured(options(), { callModel });
