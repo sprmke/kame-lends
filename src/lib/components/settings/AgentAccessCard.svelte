@@ -14,6 +14,7 @@
 	import { formatDate } from '$lib/format';
 	import { toast } from '$lib/toast';
 	import { Check, Copy, Plus } from 'lucide-svelte';
+	import { tick } from 'svelte';
 
 	const SCOPE_LABELS: Record<AgentScopes, string> = {
 		read: 'Read only',
@@ -31,6 +32,7 @@
 	let isCreating = $state(false);
 	let newToken = $state<string | null>(null);
 	let isCopied = $state(false);
+	let addButton = $state<HTMLElement | null>(null);
 	let newTokenPanel = $state<HTMLElement | null>(null);
 	let revokeTarget = $state<AgentTokenSummary | null>(null);
 	let isRevoking = $state(false);
@@ -48,15 +50,22 @@
 		isFormOpen = true;
 	}
 
+	async function closePanel() {
+		newToken = null;
+		isFormOpen = false;
+		await tick();
+		addButton?.focus();
+	}
+
 	function expiryLabel(token: AgentTokenSummary) {
 		const verb = new Date(token.expiresAt).getTime() <= Date.now() ? 'Expired' : 'Expires';
 		return `${verb} ${formatDate(token.expiresAt)}`;
 	}
 
-	async function send(url: string, init: RequestInit) {
+	async function send(url: string, init: RequestInit, alsoFine?: number) {
 		const response = await fetch(url, init);
 		const body = await response.json().catch(() => ({}));
-		if (!response.ok) throw new Error(body.error || 'Something went wrong');
+		if (!response.ok && response.status !== alsoFine) throw new Error(body.error || 'Something went wrong');
 		return body;
 	}
 
@@ -96,7 +105,8 @@
 		const { id } = revokeTarget;
 		isRevoking = true;
 		try {
-			await send(`/api/agent/tokens/${id}`, { method: 'DELETE' });
+			// 404: already revoked, for example in another tab.
+			await send(`/api/agent/tokens/${id}`, { method: 'DELETE' }, 404);
 			tokens = tokens.filter((token) => token.id !== id);
 			toast.success('Token revoked');
 			revokeTarget = null;
@@ -112,7 +122,14 @@
 	<Card.Header class="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
 		<Card.Title>Agent access</Card.Title>
 		{#if !isFormOpen && !newToken}
-			<Button type="button" variant="outline" size="sm" class="min-h-11" onclick={openForm}>
+			<Button
+				bind:ref={addButton}
+				type="button"
+				variant="outline"
+				size="sm"
+				class="min-h-11"
+				onclick={openForm}
+			>
 				<Plus class="mr-1 h-3.5 w-3.5" />
 				Add
 			</Button>
@@ -146,7 +163,7 @@
 						variant="ghost"
 						size="sm"
 						class="min-h-11 w-full sm:w-auto"
-						onclick={() => (newToken = null)}
+						onclick={closePanel}
 					>
 						Done
 					</Button>
@@ -212,7 +229,7 @@
 						size="sm"
 						class="min-h-11 w-full sm:w-auto"
 						disabled={isCreating}
-						onclick={() => (isFormOpen = false)}
+						onclick={closePanel}
 					>
 						Cancel
 					</Button>

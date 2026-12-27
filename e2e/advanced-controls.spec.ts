@@ -28,6 +28,77 @@ test("settings page renders maintenance controls", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("settings agent access creates a token, shows it once and revokes it", async ({
+  page,
+  context,
+  request,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const name = `Agent ${Date.now()}`;
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const add = page
+    .locator("#settings-agents")
+    .getByRole("button", { name: "Add" });
+
+  await add.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(add).toBeFocused();
+
+  await add.click();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const panel = page.getByRole("group", { name: /Copy your token now/ });
+  await expect(panel).toBeFocused();
+  await panel.getByRole("button", { name: "Copy" }).click();
+  const token = await page.evaluate(() => navigator.clipboard.readText());
+  expect(token).toMatch(/^kame_agt_[\w-]{43}$/);
+  await expect(panel).toContainText(token);
+  const manifest = () =>
+    request.get("/api/agent/manifest", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  expect((await manifest()).status()).toBe(200);
+
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(add).toBeFocused();
+  await expect(page.locator("body")).not.toContainText(token);
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("body")).not.toContainText(token);
+  await page.getByRole("button", { name: `Revoke ${name}` }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Revoke" })
+    .click();
+  await expect(page.getByText(name)).toHaveCount(0);
+  expect((await manifest()).status()).toBe(401);
+});
+
+test("settings agent access drops a token that another tab revoked", async ({
+  page,
+  request,
+}) => {
+  const name = `Agent ${Date.now()}`;
+  const created = await request.post("/api/agent/tokens", {
+    data: { name, scopes: "read", expiresInDays: 30 },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id } = (await created.json()) as { id: string };
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const revoke = page.getByRole("button", { name: `Revoke ${name}` });
+  await expect(revoke).toBeVisible();
+  expect((await request.delete(`/api/agent/tokens/${id}`)).ok()).toBeTruthy();
+
+  await revoke.click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Revoke" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(revoke).toHaveCount(0);
+});
+
 test("settings email notification preferences save", async ({
   page,
   request,
