@@ -13,6 +13,7 @@
 	import InstallAppCard from '$lib/components/settings/InstallAppCard.svelte';
 	import PushNotificationsCard from '$lib/components/settings/PushNotificationsCard.svelte';
 	import EmailNotificationsCard from '$lib/components/settings/EmailNotificationsCard.svelte';
+	import AgentAccessCard from '$lib/components/settings/AgentAccessCard.svelte';
 	import AutoAttachSignatureCard from '$lib/components/settings/AutoAttachSignatureCard.svelte';
 	import { formatAccountRoles } from '$lib/account-roles';
 	import { PAGE_DESCRIPTIONS } from '$lib/page-descriptions';
@@ -31,6 +32,7 @@
 		{ id: 'settings-templates', label: 'Templates' },
 		{ id: 'settings-payments', label: 'Payments' },
 		{ id: 'settings-notifications', label: 'Notifications' },
+		{ id: 'settings-agents', label: 'Agent access' },
 		{ id: 'settings-data', label: 'Data' }
 	]);
 </script>
@@ -107,6 +109,9 @@
 			initialPreferences={data.emailPreferences}
 			emailConfigured={data.emailConfigured}
 		/>
+	</div>
+	<div id="settings-agents">
+		<AgentAccessCard initialTokens={data.agentTokens} />
 	</div>
 
 	{#if data.isPlatformOwner}
