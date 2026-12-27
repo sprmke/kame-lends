@@ -21,6 +21,7 @@ import {
   users,
   witnesses,
 } from "$lib/server/db/schema";
+import { consumeRateLimit } from "$lib/server/rate-limit-store";
 import { AGENT_OPERATIONS } from "./registry";
 import {
   cleanupLoanFixture,
@@ -641,12 +642,29 @@ describe("agent operations stay on the user's own data", () => {
       ).status;
     try {
       expect(await confirm(mine.dropAllocationId)).toBe(400);
+      const setDeleted = (deletedAt: Date | null) =>
+        db
+          .update(loanInvestors)
+          .set({ deletedAt })
+          .where(eq(loanInvestors.id, secondShare.id));
+      await setDeleted(new Date());
+      expect(await confirm(secondShare.id)).toBe(400);
+      await setDeleted(null);
       expect(await confirm(secondShare.id)).toBe(200);
     } finally {
       await db
         .delete(loanInvestors)
         .where(eq(loanInvestors.id, secondShare.id));
     }
+  });
+
+  it("counts requests that arrive at the same moment", async () => {
+    const decisions = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        consumeRateLimit(`agent:${readWrite.id}:burst`, 5),
+      ),
+    );
+    expect(decisions.filter((decision) => decision.allowed)).toHaveLength(5);
   });
 
   it("refuses contract details, which can point at another user's witness", async () => {

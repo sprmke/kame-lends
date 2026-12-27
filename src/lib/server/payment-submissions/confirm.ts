@@ -229,6 +229,7 @@ export async function confirmPaymentSubmission(input: {
           where: and(
             eq(loanInvestors.id, row.loanInvestorId),
             eq(loanInvestors.loanId, existing.loanId),
+            isNull(loanInvestors.deletedAt),
           ),
         });
         if (!allocation) {

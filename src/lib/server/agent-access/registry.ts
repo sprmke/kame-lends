@@ -109,7 +109,7 @@ const highRiskWrite = (
 const RECEIPT_NOTE =
   "Needs a receipt: receiptImageUrl or receipts[].imageUrl, as a storage ref from storage.upload or a data:image/ URL.";
 const FULL_LOAN_NOTE =
-  "Replaces the whole loan. Read loans.get first and send back every investor, period and payment with its id. A row you leave out is removed.";
+  "Replaces the whole loan. Read loans.get first and send back every investor, period and payment with its id. A row you leave out is removed; when it has payments, that needs confirmRemovals: true.";
 const VERSION_NOTE = "Send the version you last read.";
 
 const acceptBody = z.object({ version: z.number().int().positive() });
