@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { addressBarUrl } from '$lib/address-bar-url';
 	import { replaceStateWhenRouterReady } from '$lib/replace-state-when-ready';
 	import { page } from '$app/state';
 	import DashboardPage from '$lib/components/common/DashboardPage.svelte';
@@ -685,9 +686,9 @@
 		listFilterSync.commit({});
 		if (variant.showDateRange) {
 			dateRangeState.clearDateFilter();
-			const url = new URL(page.url);
+			const url = addressBarUrl(page.url);
 			url.searchParams.delete('dueDate');
-			replaceStateWhenRouterReady(`${url.pathname}${url.search}`, page.state);
+			replaceStateWhenRouterReady(`${url.pathname}${url.search}${url.hash}`, page.state);
 		}
 		if (hasActiveGroupFilter) {
 			groupScope.setGroupSelection('all');

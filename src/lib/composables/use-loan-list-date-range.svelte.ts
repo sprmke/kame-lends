@@ -1,3 +1,4 @@
+import { addressBarUrl } from "$lib/address-bar-url";
 import { replaceStateWhenRouterReady } from "$lib/replace-state-when-ready";
 import { untrack } from "svelte";
 import { createDateNavigation } from "$lib/composables/use-date-navigation.svelte";
@@ -41,7 +42,7 @@ export function createLoanListDateRange(
     getOptions().defaultPreset ?? DEFAULT_DATE_PRESET,
   );
 
-  const initialUrl = getPage().url;
+  const initialUrl = addressBarUrl(getPage().url);
   const initialOpts = getOptions();
   const initialAllTime = isAllTimeDateRange(initialUrl);
   const initialFrom = fromIsoDate(initialUrl.searchParams.get("from"));
@@ -72,10 +73,6 @@ export function createLoanListDateRange(
   let pendingTo: string | null = null;
   let pendingAllTime = false;
 
-  const urlFrom = $derived(getPage().url.searchParams.get("from"));
-  const urlTo = $derived(getPage().url.searchParams.get("to"));
-  const isAllTime = $derived(isAllTimeDateRange(getPage().url));
-
   function markPendingFromNav() {
     if (dateNav.datePreset === "all-time") {
       pendingAllTime = true;
@@ -90,7 +87,7 @@ export function createLoanListDateRange(
   }
 
   function clearPendingIfUrlMatches() {
-    const url = getPage().url;
+    const url = addressBarUrl(getPage().url);
     if (pendingAllTime && isAllTimeDateRange(url)) {
       pendingAllTime = false;
       return;
@@ -109,7 +106,7 @@ export function createLoanListDateRange(
     to: string | null,
     allTime: boolean,
   ) {
-    const current = getPage().url;
+    const current = addressBarUrl(getPage().url);
     const url = new URL(current);
     if (allTime) {
       url.searchParams.set("range", ALL_TIME_RANGE_PARAM);
@@ -198,8 +195,9 @@ export function createLoanListDateRange(
   // Saved range, then the scope default, when the URL has no dates.
   $effect(() => {
     if (!enabled) return;
-    if (isAllTimeDateRange(getPage().url)) return;
-    if (urlFrom || urlTo) return;
+    const url = addressBarUrl(getPage().url);
+    if (isAllTimeDateRange(url)) return;
+    if (url.searchParams.get("from") || url.searchParams.get("to")) return;
     const preset = defaultPreset;
     untrack(() => {
       if (restoreRememberedRange()) return;
@@ -211,9 +209,10 @@ export function createLoanListDateRange(
   // Keep picker aligned when URL changes (back/forward, deep links).
   $effect(() => {
     if (!enabled) return;
-    const allTime = isAllTime;
-    const fromParam = urlFrom;
-    const toParam = urlTo;
+    const url = addressBarUrl(getPage().url);
+    const allTime = isAllTimeDateRange(url);
+    const fromParam = url.searchParams.get("from");
+    const toParam = url.searchParams.get("to");
 
     untrack(() => {
       if (allTime) {
@@ -284,8 +283,6 @@ export function createLoanListDateRange(
         return true;
       }
 
-      if (isAllTime) return true;
-
       const preset = dateNav.datePreset;
       if (preset === "all-time" || preset === "custom") return true;
       if (preset !== targetDefault) return true;
@@ -294,13 +291,11 @@ export function createLoanListDateRange(
     },
     get filterFrom() {
       if (!enabled) return null;
-      if (isAllTime) return null;
       if (dateNav.datePreset === "all-time") return null;
       return dateNav.getIsoRange().from;
     },
     get filterTo() {
       if (!enabled) return null;
-      if (isAllTime) return null;
       if (dateNav.datePreset === "all-time") return null;
       return dateNav.getIsoRange().to;
     },

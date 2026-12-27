@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { addressBarUrl } from '$lib/address-bar-url';
 	import { cn } from '$lib/utils';
 	import {
 		LOAN_SCOPE_TABS,
@@ -19,7 +20,7 @@
 	);
 
 	function selectScope(param: LoanScopeParam) {
-		const url = new URL(page.url);
+		const url = addressBarUrl(page.url);
 		if (param === 'mine') {
 			url.searchParams.delete('scope');
 		} else {
