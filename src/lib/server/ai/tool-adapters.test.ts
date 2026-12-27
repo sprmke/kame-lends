@@ -409,12 +409,23 @@ describe("OpenAI tool adapter", () => {
     history[2],
   ];
 
+  it("keeps reasoning effort low when the request has no tools", () => {
+    const sent = body(
+      openAiToolCall("u", "k", "gpt-5.4-mini", {
+        ...request(messages),
+        tools: [],
+      }),
+    ) as Record<string, unknown>;
+
+    expect(sent.reasoning_effort).toBe("low");
+  });
+
   it("builds a chat request with function tools and no minimal reasoning", () => {
     const sent = body(
       openAiToolCall("u", "k", "gpt-5.4-mini", request(messages)),
     ) as Record<string, unknown>;
 
-    expect(sent.reasoning_effort).toBe("low");
+    expect(sent.reasoning_effort).toBe("none");
     expect(sent.max_completion_tokens).toBe(route.maxOutputTokens * 2);
     expect(sent).not.toHaveProperty("temperature");
     expect(sent).not.toHaveProperty("stream");
