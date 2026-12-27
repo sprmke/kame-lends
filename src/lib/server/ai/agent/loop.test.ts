@@ -304,6 +304,31 @@ describe("runAssistantLoop", () => {
     });
   });
 
+  it("adds the tokens and cost of an unusable reply to the totals", async () => {
+    vi.mocked(callModelWithTools).mockImplementationOnce(async (request) => {
+      request.onWastedUsage?.("anthropic", {
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+      });
+      return result([say("Done.")]);
+    });
+
+    const loop = await runAssistantLoop({
+      ctx: ctx(),
+      registry,
+      system: "system",
+      history: [],
+      message: "question",
+      maxRounds: 3,
+      maxToolsPerRound: 2,
+      tokenCeiling: 5_000_000,
+      deadlineAt: Date.now() + 30_000,
+    });
+
+    expect(loop.tokensIn).toBe(1_000_100);
+    expect(loop.costUsd).toBeGreaterThanOrEqual(2);
+  });
+
   it("prices every round at the provider that answered it", async () => {
     vi.mocked(callModelWithTools)
       .mockResolvedValueOnce({

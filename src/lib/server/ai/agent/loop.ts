@@ -171,6 +171,11 @@ export async function runAssistantLoop(
         tools: options.registry.declarations(),
         deadlineMs: Math.max(1_000, options.deadlineAt - Date.now()),
         signal: options.signal,
+        onWastedUsage: (wastedProvider, wasted) => {
+          tokensIn += wasted.inputTokens;
+          tokensOut += wasted.outputTokens;
+          costUsd += estimateCostUsd(route, wastedProvider, wasted);
+        },
       });
     } catch (error) {
       if (options.signal?.aborted) {

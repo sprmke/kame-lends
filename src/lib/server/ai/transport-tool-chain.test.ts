@@ -194,6 +194,31 @@ describe("assistant provider chain", () => {
     ]);
   });
 
+  it("reports what an unusable Claude reply cost, then answers from OpenAI", async () => {
+    const { fetchMock, deps } = setup();
+    fetchMock.mockImplementation(async (url: string) =>
+      new URL(url).host === "api.anthropic.com"
+        ? json({
+            content: [{ type: "thinking", thinking: "t", signature: "s" }],
+            usage: { input_tokens: 300, output_tokens: 50 },
+          })
+        : openAiAnswer(),
+    );
+    const wasted: Array<[string, unknown]> = [];
+
+    const result = await callModelWithTools(
+      request({
+        onWastedUsage: (provider, usage) => wasted.push([provider, usage]),
+      }),
+      deps,
+    );
+
+    expect(result.provider).toBe("openai");
+    expect(wasted).toEqual([
+      ["anthropic", { inputTokens: 300, outputTokens: 50 }],
+    ]);
+  });
+
   it("skips a Claude that ran out of credits until its window passes", async () => {
     const { fetchMock, deps, now } = setup();
     fetchMock.mockImplementation(async (url: string) =>

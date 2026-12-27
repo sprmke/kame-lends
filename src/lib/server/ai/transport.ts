@@ -511,22 +511,10 @@ function providerDeadline(
 }
 
 /**
- * Whether a failure stops the whole chain: a Gemini or Groq 4xx other than 404
- * (a retired model) means the input itself is wrong.
- */
-function endsChain(error: AttemptError, provider: AiProvider): boolean {
-  return (
-    error.kind === "bad_request" &&
-    error.status !== 404 &&
-    !PAID_PROVIDERS.has(provider)
-  );
-}
-
-/**
  * Tries the route's chain in order. A provider that returns a credit or quota
  * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure moves on to the
- * next provider, except a Gemini or Groq 4xx other than 404 (a retired model),
- * which stops the chain. One deadline covers every provider.
+ * next provider, except a Gemini or Groq 4xx, which stops the chain. One
+ * deadline covers every provider.
  */
 export async function callModel(
   request: TransportRequest,
@@ -591,7 +579,7 @@ export async function callModel(
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
-      if (endsChain(error, provider)) break;
+      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
     }
   }
 
@@ -607,6 +595,8 @@ export async function callModel(
 export interface ToolTransportRequest extends ToolRequest {
   deadlineMs?: number;
   signal?: AbortSignal;
+  /** An attempt that was billed but gave an unusable reply, so the caller can meter it. */
+  onWastedUsage?: (provider: AiProvider, usage: TransportUsage) => void;
 }
 
 export interface ToolTransportResult extends ToolTurn {
@@ -803,8 +793,8 @@ async function streamOnce(
 
 /**
  * Runs `attempt` down the route's chain with the same failover rules as
- * `callModel`: credit breaker, deadline slices, and a Gemini or Groq 4xx other
- * than 404 stopping the chain. Aborting the signal ends the call at once.
+ * `callModel`: credit breaker, deadline slices, and a Gemini 4xx stopping the
+ * chain. Aborting the signal ends the call at once.
  */
 async function runToolChain(
   request: ToolTransportRequest,
@@ -861,7 +851,7 @@ async function runToolChain(
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
-      if (endsChain(error, provider)) break;
+      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
     }
   }
   throw lastFailure
@@ -884,7 +874,11 @@ export function callModelWithTools(
       plan.keys,
       (key) => plan.call(key, false),
       plan.parse,
-      options,
+      {
+        ...options,
+        onWastedUsage: (usage) =>
+          request.onWastedUsage?.(plan.step.provider, usage),
+      },
       deps,
     ),
   );
@@ -910,7 +904,16 @@ export function streamModelWithTools(
   return runToolChain(
     request,
     deps,
-    (plan, options) => streamOnce(plan, guarded, options, deps),
+    async (plan, options) => {
+      try {
+        return await streamOnce(plan, guarded, options, deps);
+      } catch (error) {
+        if (error instanceof AttemptError && error.usage) {
+          request.onWastedUsage?.(plan.step.provider, error.usage);
+        }
+        throw error;
+      }
+    },
     () => !emitted,
   );
 }
