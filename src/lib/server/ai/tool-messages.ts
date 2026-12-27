@@ -1,0 +1,108 @@
+/**
+ * Provider-neutral shape of the assistant's tool loop. The loop speaks only
+ * this; `tool-anthropic.ts`, `tool-openai.ts` and the Gemini mapping turn it
+ * into each provider's wire format and back.
+ */
+import type { AiFeatureRoute, AiProvider } from "./features";
+
+export type ChatPart =
+  | { type: "text"; text: string }
+  | { type: "image"; mimeType: string; base64: string }
+  | {
+      type: "tool_call";
+      id: string;
+      name: string;
+      args: Record<string, unknown>;
+    }
+  | {
+      type: "tool_result";
+      id: string;
+      name: string;
+      response: Record<string, unknown>;
+    };
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  parts: ChatPart[];
+  /**
+   * What the provider sent, kept to echo back untouched: Claude thinking
+   * blocks and Gemini thought signatures are rejected when edited or dropped.
+   * Only the provider that wrote it reads it; the others use `parts`.
+   */
+  native?: { provider: AiProvider; data: unknown };
+}
+
+export interface ToolSpec {
+  name: string;
+  description: string;
+  /** JSON Schema of the arguments (draft 7, as the registry builds it). */
+  parameters: Record<string, unknown>;
+}
+
+/** What every tool adapter needs to build one request. */
+export interface ToolRequest {
+  route: AiFeatureRoute;
+  system: string;
+  messages: ChatMessage[];
+  tools?: ToolSpec[];
+  /** Visible-output budget; Claude and OpenAI get headroom for thinking on top. */
+  maxOutputTokens?: number;
+}
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  args: Record<string, unknown>;
+}
+
+export interface ToolUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** One model reply: the assistant message to append, plus what the loop reads from it. */
+export interface ToolTurn {
+  message: ChatMessage;
+  text: string;
+  calls: ToolCall[];
+  usage: ToolUsage;
+  finishReason: string | null;
+}
+
+export type StreamDelta = { type: "text"; text: string };
+
+/** Fed one parsed SSE payload at a time; returns text to show right away. */
+export interface ToolStreamReader {
+  push(event: unknown): StreamDelta | null;
+  finish(): ToolTurn;
+}
+
+export function textOf(parts: ChatPart[]): string {
+  return parts
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("");
+}
+
+export function callsOf(parts: ChatPart[]): ToolCall[] {
+  return parts.flatMap((part) =>
+    part.type === "tool_call"
+      ? [{ id: part.id, name: part.name, args: part.args }]
+      : [],
+  );
+}
+
+export function parseArguments(raw: string): Record<string, unknown> {
+  if (!raw.trim()) return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function toolResultText(response: Record<string, unknown>): string {
+  return JSON.stringify(response);
+}
