@@ -26,9 +26,9 @@
 			you are allowed to see and sends your question and those results, such as borrower and
 			investor names and loan details, to an AI provider (Anthropic, OpenAI, or Google) so it
 			can write the answer. Follow-up questions also send the recent messages of that conversation
-			and a short summary of your older questions in it. Conversations are deleted after about 90
-			days, when the cleanup next runs. You can delete them sooner, and they are not shared with
-			other users.
+			and a short summary of your older questions in it. A conversation is deleted about 90
+			days after its last message, when the cleanup next runs. A chat you delete disappears at
+			once and is removed within about a week. Conversations are not shared with other users.
 		</p>
 	</section>
 
@@ -59,10 +59,10 @@
 			needed to perform their part of the service.
 		</p>
 		<p>
-			For AI processing, Anthropic, OpenAI, Google, and Groq act as processors. Groq only handles receipt scans, never assistant questions. Providers are tried in order,
-			and when one fails the next one may receive the same receipt scan or assistant question.
-			Production use should rely on
-			provider plans that do not train on customer data.
+			For AI processing, Anthropic, OpenAI, Google, and Groq act as processors. Groq only
+			handles receipt scans, never assistant questions. Providers are tried in order, and when
+			one fails the next one may receive the same receipt scan or assistant question. Production
+			use should rely on provider plans that do not train on customer data.
 		</p>
 	</section>
 

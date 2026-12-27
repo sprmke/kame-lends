@@ -7,7 +7,7 @@
 
 A static page rendered by the shared legal layout (`LegalPage`): title, summary, a "Last updated" date and plain-language sections. It covers what the app stores, how it is used, who can see a loan, service providers, retention and choices, security and contact.
 
-The AI paragraphs name the providers that process data: receipt scans can go to Anthropic, OpenAI, Google or Groq (tried in order; when one fails, the next may receive the same scan); Ask Kame questions go to Anthropic, OpenAI or Google and include the records the assistant looked up, the recent messages of the conversation and a short summary of older questions in it. Conversations are deleted after about 90 days (`AI_ASSISTANT_RETENTION_DAYS`), when the lazy cleanup next runs, and can be deleted sooner by the user.
+The AI paragraphs name the providers that process data: receipt scans can go to Anthropic, OpenAI, Google or Groq (tried in order; when one fails, the next may receive the same scan); Ask Kame questions go to Anthropic, OpenAI or Google (today Google only; Anthropic and OpenAI are named ahead of the assistant chain switch in #83) and include the records the assistant looked up, the recent messages of the conversation and a short summary of older questions in it. A conversation is deleted about 90 days after its last message (`AI_ASSISTANT_RETENTION_DAYS`, on `updatedAt`), when the lazy cleanup next runs. A chat the user deletes is soft-deleted at once and removed by the same cleanup after about a week.
 
 Update the page and its "Last updated" date whenever a provider joins or leaves a chain in `src/lib/server/ai/features.ts`, or the retention changes.
 
