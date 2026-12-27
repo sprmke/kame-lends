@@ -547,7 +547,14 @@ export async function callModel(
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
-      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
+      // A 404 is a retired or unknown model, not a bad input: the next provider may still answer.
+      if (
+        error.kind === "bad_request" &&
+        error.status !== 404 &&
+        !PAID_PROVIDERS.has(provider)
+      ) {
+        break;
+      }
     }
   }
 

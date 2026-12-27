@@ -17,7 +17,8 @@ import { AI_FEATURES, type AiFeature, type AiProvider } from "./features";
  * - `AI_DISABLED_TOOLS` comma list of tool names
  * - `AI_ASSISTANT_ROLLOUT=owner|all` (default `owner`)
  * - `AI_ASSISTANT_DAILY_TURNS_PER_USER` (default 60, 0 = unlimited)
- * - `AI_DAILY_COST_USD_PER_USER` (default 1, 0 = unlimited)
+ * - `AI_DAILY_COST_USD_PER_USER` (default 1, 0 = unlimited; also caps receipt
+ *   scans while a Claude or OpenAI key is set)
  * - `AI_ASSISTANT_TURN_TOKEN_CEILING` (default 60000)
  * - `AI_ASSISTANT_RETENTION_DAYS` (default 90)
  * - `<PROVIDER>_MODEL_OVERRIDE_<FEATURE>` (for example

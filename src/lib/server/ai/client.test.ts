@@ -6,6 +6,7 @@ vi.mock("$lib/server/read-env", () => ({
 }));
 vi.mock("./usage", () => ({
   countRecentCalls: vi.fn(async () => 0),
+  getDailyCostUsd: vi.fn(async () => 0),
   recordAiUsage: vi.fn(async () => {}),
 }));
 vi.mock("./cache", async () => {
@@ -26,7 +27,7 @@ import {
 } from "./client";
 import { AiGatewayError } from "./errors";
 import { definePrompt } from "./prompt";
-import { countRecentCalls, recordAiUsage } from "./usage";
+import { countRecentCalls, getDailyCostUsd, recordAiUsage } from "./usage";
 import { getCachedResult, setCachedResult } from "./cache";
 import {
   callModel as callModelOverHttp,
@@ -83,6 +84,7 @@ describe("generateStructured", () => {
     delete process.env.AI_ENABLED;
     delete process.env.AI_DISABLED_FEATURES;
     delete process.env.AI_DAILY_CALLS_PER_USER;
+    delete process.env.AI_DAILY_COST_USD_PER_USER;
     delete process.env.AI_RESPONSE_CACHE_DISABLED;
   });
 
@@ -452,6 +454,70 @@ describe("generateStructured", () => {
       generateStructured(options(), { callModel }),
     ).rejects.toMatchObject({ code: "quota_exceeded" });
     expect(callModel).not.toHaveBeenCalled();
+  });
+
+  describe("daily cost cap with a paid provider", () => {
+    beforeEach(() => {
+      process.env.ANTHROPIC_API_KEY = "a";
+    });
+
+    it("runs while the day's receipt spend is under the budget", async () => {
+      vi.mocked(getDailyCostUsd).mockResolvedValueOnce(0.99);
+      const callModel = vi.fn().mockResolvedValue(reply('{"amount": 1}'));
+
+      await generateStructured(options(), { callModel });
+
+      expect(getDailyCostUsd).toHaveBeenCalledWith(
+        "user-1",
+        "receipt_extraction",
+      );
+      expect(callModel).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([1, 1.5])(
+      "refuses a scan once the day's spend reaches the budget (%s)",
+      async (spent) => {
+        vi.mocked(getDailyCostUsd).mockResolvedValueOnce(spent);
+        const callModel = vi.fn();
+
+        await expect(
+          generateStructured(options(), { callModel }),
+        ).rejects.toMatchObject({ code: "quota_exceeded" });
+        expect(callModel).not.toHaveBeenCalled();
+      },
+    );
+
+    it("uses AI_DAILY_COST_USD_PER_USER and treats 0 as unlimited", async () => {
+      process.env.AI_DAILY_COST_USD_PER_USER = "5";
+      vi.mocked(getDailyCostUsd).mockResolvedValueOnce(4.9);
+      const callModel = vi.fn().mockResolvedValue(reply('{"amount": 1}'));
+      await generateStructured(options(), { callModel });
+
+      process.env.AI_DAILY_COST_USD_PER_USER = "0";
+      vi.mocked(getDailyCostUsd).mockResolvedValueOnce(999);
+      await generateStructured(options(), { callModel });
+      expect(callModel).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not read the spend when the chain has no paid provider", async () => {
+      delete process.env.ANTHROPIC_API_KEY;
+      vi.mocked(getDailyCostUsd).mockResolvedValue(50);
+      const callModel = vi.fn().mockResolvedValue(reply('{"amount": 1}'));
+
+      await generateStructured(options(), { callModel });
+
+      expect(getDailyCostUsd).not.toHaveBeenCalled();
+    });
+
+    it("checks the call count cap before the spend", async () => {
+      process.env.AI_DAILY_CALLS_PER_USER = "3";
+      vi.mocked(countRecentCalls).mockResolvedValueOnce(3);
+
+      await expect(
+        generateStructured(options(), { callModel: vi.fn() }),
+      ).rejects.toMatchObject({ code: "quota_exceeded" });
+      expect(getDailyCostUsd).not.toHaveBeenCalled();
+    });
   });
 });
 

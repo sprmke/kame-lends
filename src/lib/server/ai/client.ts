@@ -5,6 +5,7 @@
 import type { z } from "zod";
 import { buildCacheKey, getCachedResult, setCachedResult } from "./cache";
 import {
+  getAssistantLimits,
   getDailyCallLimit,
   getDisabledFeatures,
   getConfiguredProviders,
@@ -19,6 +20,7 @@ import {
   resolveFeatureRoute,
   type AiFeature,
   type AiProvider,
+  type ChainStep,
 } from "./features";
 import type { PromptDefinition } from "./prompt";
 import {
@@ -27,7 +29,7 @@ import {
   type TransportResult,
   type TransportUsage,
 } from "./transport";
-import { countRecentCalls, recordAiUsage } from "./usage";
+import { countRecentCalls, getDailyCostUsd, recordAiUsage } from "./usage";
 
 export interface GenerateStructuredOptions<Ctx, T> {
   feature: AiFeature;
@@ -70,11 +72,34 @@ export function assertFeatureEnabled(feature: AiFeature): void {
   }
 }
 
-async function assertWithinDailyCap(userId: string): Promise<void> {
+const PAID_PROVIDERS: ReadonlySet<AiProvider> = new Set([
+  "anthropic",
+  "openai",
+]);
+
+/**
+ * Call-count cap, plus the assistant's daily cost budget
+ * (`AI_DAILY_COST_USD_PER_USER`) when a paid provider can answer this feature.
+ */
+async function assertWithinDailyCap(
+  userId: string,
+  feature: AiFeature,
+  chain: ChainStep[],
+): Promise<void> {
   const limit = getDailyCallLimit();
-  if (limit === 0) return;
-  if ((await countRecentCalls(userId)) >= limit) {
+  if (limit > 0 && (await countRecentCalls(userId)) >= limit) {
     throw new AiGatewayError("quota_exceeded", "Daily AI call limit reached");
+  }
+
+  const budgetUsd = getAssistantLimits().dailyCostUsd;
+  if (budgetUsd === 0) return;
+  const configured = new Set(getConfiguredProviders());
+  const hasPaidStep = chain.some(
+    (step) =>
+      PAID_PROVIDERS.has(step.provider) && configured.has(step.provider),
+  );
+  if (hasPaidStep && (await getDailyCostUsd(userId, feature)) >= budgetUsd) {
+    throw new AiGatewayError("quota_exceeded", "Daily AI cost limit reached");
   }
 }
 
@@ -166,7 +191,7 @@ export async function generateStructured<Ctx, T>(
     }
   }
 
-  await assertWithinDailyCap(userId);
+  await assertWithinDailyCap(userId, feature, route.chain);
 
   const system = prompt.build(options.promptContext);
   const startedAt = Date.now();
