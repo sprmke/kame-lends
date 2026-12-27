@@ -190,7 +190,7 @@ export async function runAssistantLoop(
     finishReason = result.finishReason;
     costUsd += estimateCostUsd(route, result.provider, result.usage);
     fallbackUsed ||= result.fallbackUsed;
-    if (result.fallbackUsed) preferProvider = result.provider;
+    preferProvider = result.provider;
     tokensIn += result.usage.inputTokens;
     tokensOut += result.usage.outputTokens;
     modelMs.push(result.latencyMs);

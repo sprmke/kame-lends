@@ -413,6 +413,11 @@ describe("runAssistantTurn pipeline", () => {
       expect(blocks.text).not.toContain("₱100.00");
     }
     expect(state.updates.at(-1)?.patch.guardMode).toBe("fallback");
+    expect(state.usage.at(-1)).toMatchObject({
+      inputTokens: 20,
+      outputTokens: 10,
+      estCostUsd: 0.0002,
+    });
   });
 
   it("regenerate replaces the prior answer and keeps only the answered question in history", async () => {

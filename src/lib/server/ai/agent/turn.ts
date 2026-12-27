@@ -609,7 +609,16 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
       const retry = await runAttempt(facts, violationNote);
       modelMs = [...modelMs, ...retry.loop.modelMs];
       toolMs = [...toolMs, ...retry.loop.toolMs];
-      attempt = retry;
+      const first = attempt.loop;
+      attempt = {
+        ...retry,
+        loop: {
+          ...retry.loop,
+          tokensIn: first.tokensIn + retry.loop.tokensIn,
+          tokensOut: first.tokensOut + retry.loop.tokensOut,
+          costUsd: first.costUsd + retry.loop.costUsd,
+        },
+      };
       verify = verifyAnswer({
         text: retry.loop.text,
         facts,

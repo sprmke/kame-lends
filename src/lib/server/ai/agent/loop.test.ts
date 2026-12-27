@@ -394,4 +394,41 @@ describe("runAssistantLoop", () => {
       .mock.calls.map(([request]) => request.preferProvider);
     expect(sent.slice(-2)).toEqual([undefined, "openai"]);
   });
+  it("follows the provider that answered when the preferred one fails and the chain head answers", async () => {
+    vi.mocked(callModelWithTools)
+      .mockResolvedValueOnce({
+        ...result([call("demo")]),
+        provider: "openai",
+        model: "gpt-5.4-mini",
+        fallbackUsed: true,
+      })
+      .mockResolvedValueOnce({
+        ...result([call("demo", "call-2")]),
+        provider: "anthropic",
+        model: "claude-sonnet-5-5",
+        fallbackUsed: false,
+      })
+      .mockResolvedValueOnce({
+        ...result([say("Done.")]),
+        provider: "anthropic",
+        model: "claude-sonnet-5-5",
+      });
+
+    await runAssistantLoop({
+      ctx: ctx(),
+      registry,
+      system: "system",
+      history: [],
+      message: "question",
+      maxRounds: 4,
+      maxToolsPerRound: 2,
+      tokenCeiling: 5_000_000,
+      deadlineAt: Date.now() + 30_000,
+    });
+
+    const sent = vi
+      .mocked(callModelWithTools)
+      .mock.calls.map(([request]) => request.preferProvider);
+    expect(sent).toEqual([undefined, "openai", "anthropic"]);
+  });
 });
