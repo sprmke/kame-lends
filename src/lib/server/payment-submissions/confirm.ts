@@ -1,7 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
 import { db } from "$lib/server/db";
-import { loanInvestors, loanPaymentSubmissions } from "$lib/server/db/schema";
+import {
+  interestPeriods,
+  loanInvestors,
+  loanPaymentSubmissions,
+} from "$lib/server/db/schema";
 import {
   canTransitionPaymentSubmission,
   nextPaymentSubmissionStatus,
@@ -229,6 +233,16 @@ export async function confirmPaymentSubmission(input: {
         });
         if (!allocation) {
           throw new Error("Invalid split row for this loan.");
+        }
+        if (row.interestPeriodId != null) {
+          const period = await tx.query.interestPeriods.findFirst({
+            where: and(
+              eq(interestPeriods.id, row.interestPeriodId),
+              eq(interestPeriods.loanInvestorId, allocation.id),
+            ),
+            columns: { id: true },
+          });
+          if (!period) throw new Error("Invalid split row for this loan.");
         }
         await insertReceivedPaymentRow(tx, {
           loanInvestorId: row.loanInvestorId,
