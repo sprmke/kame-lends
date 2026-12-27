@@ -22,7 +22,7 @@
 		'read write': 'Read and write'
 	};
 	const SCOPE_REACH: Record<AgentScopes, string> = {
-		read: 'read your loans, payments, contacts, groups and bank loans',
+		read: 'read your loans, payments, loan requests, contacts, groups and bank loans',
 		'read write':
 			'read, add, change and delete your loans, payments and bank loans, answer loan requests, and read your contacts and groups'
 	};
@@ -90,6 +90,7 @@
 				body: JSON.stringify({ name, scopes, expiresInDays })
 			});
 			tokens = [created, ...tokens];
+			scopes = created.scopes;
 			newToken = token;
 			isCopied = false;
 			isFormOpen = false;
