@@ -3,7 +3,7 @@
  * this; `tool-anthropic.ts`, `tool-openai.ts` and the Gemini mapping turn it
  * into each provider's wire format and back.
  */
-import type { AiFeatureRoute, AiProvider } from "./features";
+import type { AiFeatureRoute } from "./features";
 
 export type ChatPart =
   | { type: "text"; text: string }
@@ -21,15 +21,41 @@ export type ChatPart =
       response: Record<string, unknown>;
     };
 
+/**
+ * A Gemini content part. Field names mirror the REST shape so parts can be
+ * echoed back to the model untouched (including `thoughtSignature`, which must
+ * not be edited between tool rounds).
+ */
+export interface GeminiPart {
+  text?: string;
+  thought?: boolean;
+  inlineData?: { mimeType: string; data: string };
+  functionCall?: {
+    id?: string;
+    name: string;
+    args?: Record<string, unknown>;
+  };
+  functionResponse?: {
+    id?: string;
+    name: string;
+    response: Record<string, unknown>;
+  };
+  thoughtSignature?: string;
+}
+
+/**
+ * What the provider sent, kept to echo back untouched: Claude thinking blocks
+ * and Gemini thought signatures are rejected when edited or dropped. Only the
+ * provider that wrote it reads it; the others use `parts`.
+ */
+export type NativeReply =
+  | { provider: "anthropic"; data: Array<Record<string, unknown>> }
+  | { provider: "gemini"; data: GeminiPart[] };
+
 export interface ChatMessage {
   role: "user" | "assistant";
   parts: ChatPart[];
-  /**
-   * What the provider sent, kept to echo back untouched: Claude thinking
-   * blocks and Gemini thought signatures are rejected when edited or dropped.
-   * Only the provider that wrote it reads it; the others use `parts`.
-   */
-  native?: { provider: AiProvider; data: unknown };
+  native?: NativeReply;
 }
 
 export interface ToolSpec {
@@ -101,8 +127,4 @@ export function parseArguments(raw: string): Record<string, unknown> {
   } catch {
     return {};
   }
-}
-
-export function toolResultText(response: Record<string, unknown>): string {
-  return JSON.stringify(response);
 }
