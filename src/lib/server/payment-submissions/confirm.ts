@@ -1,7 +1,11 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
 import { db } from "$lib/server/db";
-import { loanInvestors, loanPaymentSubmissions } from "$lib/server/db/schema";
+import {
+  interestPeriods,
+  loanInvestors,
+  loanPaymentSubmissions,
+} from "$lib/server/db/schema";
 import {
   canTransitionPaymentSubmission,
   nextPaymentSubmissionStatus,
@@ -255,6 +259,26 @@ export async function confirmPaymentSubmission(input: {
         });
         if (!target.ok) {
           throw new ConfirmRefusedError(target.error);
+        }
+        if (row.interestPeriodId != null) {
+          // An investor can have several shares, and the periods sit on one of them.
+          const [period] = await tx
+            .select({ id: interestPeriods.id })
+            .from(interestPeriods)
+            .innerJoin(
+              loanInvestors,
+              eq(loanInvestors.id, interestPeriods.loanInvestorId),
+            )
+            .where(
+              and(
+                eq(interestPeriods.id, row.interestPeriodId),
+                eq(loanInvestors.loanId, existing.loanId),
+                eq(loanInvestors.investorId, allocation.investorId),
+                isNull(loanInvestors.deletedAt),
+              ),
+            )
+            .limit(1);
+          if (!period) throw new Error("Invalid split row for this loan.");
         }
         await insertReceivedPaymentRow(tx, {
           loanInvestorId:
