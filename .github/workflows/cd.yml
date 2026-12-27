@@ -20,8 +20,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One queue per ref: a manual run from another branch cannot replace a pending main run.
 concurrency:
-  group: cd-main
+  group: cd-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
