@@ -32,7 +32,11 @@ import {
   recalculateInterestPeriodStatusFromLinkedPayments,
   syncLoanStatusFromInterestPeriods,
 } from "$lib/server/loan-interest-period-sync";
-import { insertReceivedPaymentRow } from "$lib/server/payments/record-received-payments";
+import {
+  checkReceivedPaymentCaps,
+  insertReceivedPaymentRow,
+  lockLoanForPayment,
+} from "$lib/server/payments/record-received-payments";
 import { recordMoneyAudit } from "$lib/server/money-audit";
 import {
   canConfirmPaymentSubmission,
@@ -42,6 +46,8 @@ import {
   payableBalanceAfterPendingC,
   serializeSubmission,
 } from "$lib/server/payment-submissions/helpers";
+
+class ConfirmRefusedError extends Error {}
 
 function splitFromInput(
   rows: Array<{
@@ -172,18 +178,6 @@ export async function confirmPaymentSubmission(input: {
   const confirmedC = toCentavos(confirmedPesos);
 
   const paidKey = toDateKey(existing.paidDate);
-  const { balanceC } = await payableBalanceAfterPendingC(existing.loanId, {
-    paidDateKey: paidKey,
-    excludeSubmissionId: existing.id,
-  });
-  if (confirmedC > balanceC) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Amount exceeds ${centavosToPesos(balanceC).toFixed(2)} remaining.`,
-    };
-  }
-
   const ledger = await loadLoanLedger(existing.loanId, { today: paidKey });
   if (!ledger) {
     return { ok: false, status: 404, error: "Not found" };
@@ -223,6 +217,28 @@ export async function confirmPaymentSubmission(input: {
 
   try {
     await db.transaction(async (tx) => {
+      await lockLoanForPayment(tx, existing.loanId);
+      const current = await tx.query.loanPaymentSubmissions.findFirst({
+        where: eq(loanPaymentSubmissions.id, existing.id),
+        columns: { status: true, version: true },
+      });
+      if (
+        current?.status !== "pending" ||
+        current.version !== existing.version
+      ) {
+        throw new Error("CONFLICT");
+      }
+      const { balanceC } = await payableBalanceAfterPendingC(existing.loanId, {
+        paidDateKey: paidKey,
+        excludeSubmissionId: existing.id,
+        client: tx,
+      });
+      if (confirmedC > balanceC) {
+        throw new ConfirmRefusedError(
+          `Amount exceeds ${centavosToPesos(balanceC).toFixed(2)} remaining.`,
+        );
+      }
+
       for (const row of splitRows) {
         if (row.amountC <= 0) continue;
         const allocation = await tx.query.loanInvestors.findFirst({
@@ -233,7 +249,16 @@ export async function confirmPaymentSubmission(input: {
           ),
         });
         if (!allocation) {
-          throw new Error("Invalid split row for this loan.");
+          throw new ConfirmRefusedError("Invalid split row for this loan.");
+        }
+        const target = await checkReceivedPaymentCaps(tx, {
+          loanId: existing.loanId,
+          investorId: allocation.investorId,
+          interestPeriodId: row.interestPeriodId,
+          amount: centavosToPesos(row.amountC),
+        });
+        if (!target.ok) {
+          throw new ConfirmRefusedError(target.error);
         }
         if (row.interestPeriodId != null) {
           // An investor can have several shares, and the periods sit on one of them.
@@ -256,7 +281,10 @@ export async function confirmPaymentSubmission(input: {
           if (!period) throw new Error("Invalid split row for this loan.");
         }
         await insertReceivedPaymentRow(tx, {
-          loanInvestorId: row.loanInvestorId,
+          loanInvestorId:
+            row.interestPeriodId == null
+              ? row.loanInvestorId
+              : target.loanInvestorId,
           interestPeriodId: row.interestPeriodId,
           amountPesos: centavosToPesos(row.amountC),
           receivedDate: existing.paidDate,
@@ -314,8 +342,10 @@ export async function confirmPaymentSubmission(input: {
       });
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    if (message === "CONFLICT") {
+    if (error instanceof ConfirmRefusedError) {
+      return { ok: false, status: 400, error: error.message };
+    }
+    if (error instanceof Error && error.message === "CONFLICT") {
       return {
         ok: false,
         status: 409,
@@ -325,8 +355,8 @@ export async function confirmPaymentSubmission(input: {
     console.error("Confirm payment submission failed:", error);
     return {
       ok: false,
-      status: 400,
-      error: message || "Could not confirm this payment.",
+      status: 500,
+      error: "Could not confirm this payment.",
     };
   }
 
