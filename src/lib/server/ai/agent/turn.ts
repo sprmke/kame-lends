@@ -18,7 +18,6 @@ import {
   MAX_PINS,
 } from "$lib/assistant/types";
 import { todayKey } from "$lib/dates/business-date";
-import { estimateCostUsd, resolveFeatureRoute } from "../features";
 import { assertFeatureEnabled } from "../client";
 import { isAiGatewayError, type AiErrorCode } from "../errors";
 import { getAssistantLimits, isAssistantRolloutAllowed } from "../config";
@@ -753,11 +752,7 @@ async function persist(
     violations: string[];
   },
 ): Promise<void> {
-  const route = resolveFeatureRoute("assistant_chat");
-  const cost = estimateCostUsd(route, "gemini", {
-    inputTokens: args.loop.tokensIn,
-    outputTokens: args.loop.tokensOut,
-  });
+  const cost = args.loop.costUsd;
   const totalMs = Date.now() - args.startedAt;
 
   await updateMessage(args.messageId, input.userId, {
@@ -797,7 +792,7 @@ async function persist(
   await recordAiUsage({
     userId: input.userId,
     feature: "assistant_chat",
-    provider: "gemini",
+    provider: args.loop.provider,
     model: args.loop.model,
     promptId: ASSISTANT_SYSTEM_PROMPT.id,
     promptVersion: ASSISTANT_SYSTEM_PROMPT.version,
@@ -807,7 +802,7 @@ async function persist(
     latencyMs: totalMs,
     status: "success",
     errorCode: null,
-    fallbackUsed: false,
+    fallbackUsed: args.loop.fallbackUsed,
     cacheHit: false,
     conversationId: args.conversationId,
     messageId: args.messageId,

@@ -20,6 +20,27 @@ import {
   type AiProvider,
   type ChainStep,
 } from "./features";
+import {
+  geminiToolCall,
+  geminiToolStream,
+  parseGeminiToolReply,
+} from "./tool-gemini";
+import {
+  anthropicToolCall,
+  anthropicToolStream,
+  parseAnthropicToolReply,
+} from "./tool-anthropic";
+import type {
+  StreamDelta,
+  ToolRequest,
+  ToolStreamReader,
+  ToolTurn,
+} from "./tool-messages";
+import {
+  openAiToolCall,
+  openAiToolStream,
+  parseOpenAiToolReply,
+} from "./tool-openai";
 import { anthropicCall, parseAnthropicReply } from "./transport-anthropic";
 import { chatContent, openAiCall, parseChatReply } from "./transport-openai";
 
@@ -253,6 +274,7 @@ async function withRetries<T>(
   options: {
     timeoutMs: number;
     deadline: number;
+    signal?: AbortSignal;
     onWastedUsage?: (usage: TransportUsage) => void;
   },
   deps: TransportDeps,
@@ -266,12 +288,14 @@ async function withRetries<T>(
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const remaining = options.deadline - deps.now();
       if (remaining <= 1_000) throw new AttemptError("timeout");
+      if (options.signal?.aborted) throw new AttemptError("network");
       try {
         const body = await attemptJson(
           provider,
           build(key),
           Math.min(options.timeoutMs, remaining),
           deps,
+          options.signal,
         );
         return parse(body);
       } catch (error) {
@@ -474,11 +498,35 @@ function planFor(
   }
 }
 
+/** A slow provider cannot spend the time the later ones need. */
+function providerDeadline(
+  deadline: number,
+  laterProviders: number,
+  now: number,
+): number {
+  return Math.max(
+    deadline - laterProviders * LATER_PROVIDER_RESERVE_MS,
+    Math.min(deadline, now + LATER_PROVIDER_RESERVE_MS),
+  );
+}
+
+/**
+ * Whether a failure stops the whole chain: a Gemini or Groq 4xx other than 404
+ * (a retired model) means the input itself is wrong.
+ */
+function endsChain(error: AttemptError, provider: AiProvider): boolean {
+  return (
+    error.kind === "bad_request" &&
+    error.status !== 404 &&
+    !PAID_PROVIDERS.has(provider)
+  );
+}
+
 /**
  * Tries the route's chain in order. A provider that returns a credit or quota
  * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure moves on to the
- * next provider, except a Gemini or Groq 4xx, which stops the chain. One
- * deadline covers every provider.
+ * next provider, except a Gemini or Groq 4xx other than 404 (a retired model),
+ * which stops the chain. One deadline covers every provider.
  */
 export async function callModel(
   request: TransportRequest,
@@ -517,11 +565,7 @@ export async function callModel(
     const laterProviders = runnable.length - 1 - index;
     const options = {
       timeoutMs: request.route.timeoutMs,
-      // A slow provider cannot spend the time the later ones need.
-      deadline: Math.max(
-        deadline - laterProviders * LATER_PROVIDER_RESERVE_MS,
-        Math.min(deadline, now + LATER_PROVIDER_RESERVE_MS),
-      ),
+      deadline: providerDeadline(deadline, laterProviders, now),
       onWastedUsage: (usage: TransportUsage) =>
         request.onWastedUsage?.(provider, usage),
     };
@@ -547,7 +591,7 @@ export async function callModel(
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
-      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
+      if (endsChain(error, provider)) break;
     }
   }
 
@@ -560,226 +604,94 @@ export async function callModel(
 /* Tool calling + streaming (assistant)                                       */
 /* -------------------------------------------------------------------------- */
 
-/**
- * A Gemini content part. Field names mirror the REST shape so parts can be
- * echoed back to the model untouched (including `thoughtSignature`, which must
- * not be edited between tool rounds).
- */
-export interface GeminiPart {
-  text?: string;
-  thought?: boolean;
-  inlineData?: { mimeType: string; data: string };
-  functionCall?: {
-    id?: string;
-    name: string;
-    args?: Record<string, unknown>;
-  };
-  functionResponse?: {
-    id?: string;
-    name: string;
-    response: Record<string, unknown>;
-  };
-  thoughtSignature?: string;
-}
+export type { StreamDelta } from "./tool-messages";
 
-export interface GeminiContent {
-  role: "user" | "model";
-  parts: GeminiPart[];
-}
-
-export interface ToolDeclaration {
-  name: string;
-  description: string;
-  /** Gemini subset of JSON Schema. */
-  parameters: Record<string, unknown>;
-}
-
-export type ToolMode = "AUTO" | "ANY" | "NONE";
-
-export interface ToolTransportRequest {
-  route: AiFeatureRoute;
-  system: string;
-  contents: GeminiContent[];
-  tools?: ToolDeclaration[];
-  toolMode?: ToolMode;
+export interface ToolTransportRequest extends ToolRequest {
   deadlineMs?: number;
   signal?: AbortSignal;
-  maxOutputTokens?: number;
 }
 
-export interface ToolTransportResult {
-  parts: GeminiPart[];
-  text: string;
+export interface ToolTransportResult extends ToolTurn {
   provider: AiProvider;
   model: string;
-  usage: TransportUsage;
   latencyMs: number;
-  finishReason: string | null;
+  fallbackUsed: boolean;
 }
 
-function toGeminiGenerationConfig(
-  request: ToolTransportRequest,
-): Record<string, unknown> {
-  const { route } = request;
-  return {
-    temperature: route.temperature,
-    maxOutputTokens: request.maxOutputTokens ?? route.maxOutputTokens,
-    thinkingConfig: thinkingConfigFor(route),
-  };
-}
-
-export function toGeminiContents(contents: GeminiContent[]) {
-  return contents.map((content) => ({
-    role: content.role,
-    parts: content.parts.map((part) => {
-      const next: Record<string, unknown> = {};
-      if (part.text !== undefined) next.text = part.text;
-      if (part.thought === true) next.thought = true;
-      if (part.inlineData) next.inlineData = part.inlineData;
-      if (part.functionCall) next.functionCall = part.functionCall;
-      if (part.functionResponse) next.functionResponse = part.functionResponse;
-      if (part.thoughtSignature) next.thoughtSignature = part.thoughtSignature;
-      return next;
-    }),
-  }));
-}
-
-function toolBody(request: ToolTransportRequest): Record<string, unknown> {
-  return {
-    systemInstruction: { parts: [{ text: request.system }] },
-    contents: toGeminiContents(request.contents),
-    ...(request.tools && request.tools.length > 0
-      ? {
-          tools: [{ functionDeclarations: request.tools }],
-          toolConfig: {
-            functionCallingConfig: { mode: request.toolMode ?? "AUTO" },
-          },
-        }
-      : {}),
-    generationConfig: toGeminiGenerationConfig(request),
-  };
-}
-
-function toToolResult(
-  body: unknown,
-  provider: AiProvider,
-  model: string,
-  latencyMs: number,
-): ToolTransportResult {
-  const typed = body as {
-    candidates?: Array<{
-      content?: { parts?: GeminiPart[] };
-      finishReason?: string;
-    }>;
-    usageMetadata?: Record<string, unknown>;
-  } | null;
-  const candidate = typed?.candidates?.[0];
-  const parts = candidate?.content?.parts ?? [];
-  const text = parts
-    .filter((part) => part.thought !== true && typeof part.text === "string")
-    .map((part) => part.text as string)
-    .join("")
-    .trim();
-  const meta = typed?.usageMetadata ?? {};
-  return {
-    parts,
-    text,
-    provider,
-    model,
-    usage: {
-      inputTokens: toNumber(meta.promptTokenCount),
-      outputTokens:
-        toNumber(meta.candidatesTokenCount) + toNumber(meta.thoughtsTokenCount),
-    },
-    latencyMs,
-    finishReason: candidate?.finishReason ?? null,
-  };
-}
-
-function toolCall(
-  key: string,
-  request: ToolTransportRequest,
-  stream = false,
-): HttpCall {
-  const suffix = stream ? ":streamGenerateContent?alt=sse" : ":generateContent";
-  return {
-    url: `${GEMINI_API_BASE}/models/${modelFor(request.route, "gemini")}${suffix}`,
-    headers: { "x-goog-api-key": key },
-    body: JSON.stringify(toolBody(request)),
-  };
-}
-
-function toolFailed(result: ToolTransportResult): boolean {
-  return result.parts.length === 0;
-}
-
-/**
- * Gemini `generateContent` with tools. Same key rotation, retries, and deadline
- * as `callModel`. Returns raw parts so the loop can echo them back verbatim.
- */
-export async function callModelWithTools(
-  request: ToolTransportRequest,
-  deps: TransportDeps = defaultDeps,
-): Promise<ToolTransportResult> {
-  const keys = getGeminiApiKeys();
-  if (keys.length === 0) {
-    throw new AiGatewayError("not_configured", "No Gemini key configured");
-  }
-  const startedAt = deps.now();
-  const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
-  const start = nextKeyStartIndex("gemini", keys.length);
-  let lastError: AttemptError = new AttemptError("server");
-
-  for (let k = 0; k < keys.length; k += 1) {
-    const key = keys[(start + k) % keys.length];
-    for (let attempt = 0; attempt < ATTEMPTS_PER_KEY.gemini; attempt += 1) {
-      const remaining = deadline - deps.now();
-      if (remaining <= 1_000) throw new AttemptError("timeout");
-      if (request.signal?.aborted) {
-        throw new AiGatewayError("aborted", "aborted");
-      }
-      try {
-        const body = await attemptJson(
-          "gemini",
-          toolCall(key, request),
-          Math.min(request.route.timeoutMs, remaining),
-          deps,
-          request.signal,
-        );
-        const result = toToolResult(
-          body,
-          "gemini",
-          modelFor(request.route, "gemini"),
-          deps.now() - startedAt,
-        );
-        if (toolFailed(result)) throw new AttemptError("empty");
-        return result;
-      } catch (error) {
-        lastError =
-          error instanceof AttemptError ? error : new AttemptError("server");
-        if (request.signal?.aborted) {
-          throw new AiGatewayError("aborted", "aborted");
-        }
-        if (lastError.kind === "bad_request") {
-          throw toGatewayError(lastError, "gemini");
-        }
-        if (lastError.kind === "auth" || lastError.kind === "empty") break;
-        if (!lastError.retryable) break;
-        if (attempt < ATTEMPTS_PER_KEY.gemini - 1) {
-          await deps.sleep(
-            backoffDelayMs(attempt, lastError.retryAfter, deps.random),
-          );
-        }
-      }
-    }
-  }
-  throw toGatewayError(lastError, "gemini");
-}
-
-export type StreamDelta = { type: "text"; text: string };
-
-interface StreamSink {
+export interface StreamSink {
   onDelta: (delta: StreamDelta) => void | Promise<void>;
+}
+
+interface ToolPlan {
+  step: ChainStep;
+  keys: string[];
+  call: (key: string, stream: boolean) => HttpCall;
+  parse: (body: unknown) => ToolTurn;
+  reader: () => ToolStreamReader;
+}
+
+/** The step as a tool plan, or `null` when its key is missing or it has no tool adapter. */
+function toolPlanFor(
+  step: ChainStep,
+  request: ToolTransportRequest,
+): ToolPlan | null {
+  const { model } = step;
+  switch (step.provider) {
+    case "anthropic": {
+      const key = getAnthropicApiKey();
+      return key
+        ? {
+            step,
+            keys: [key],
+            call: (k, stream) =>
+              anthropicToolCall(
+                ANTHROPIC_MESSAGES_URL,
+                k,
+                model,
+                request,
+                stream,
+              ),
+            parse: parseAnthropicToolReply,
+            reader: anthropicToolStream,
+          }
+        : null;
+    }
+    case "openai": {
+      const key = getOpenAiApiKey();
+      return key
+        ? {
+            step,
+            keys: [key],
+            call: (k, stream) =>
+              openAiToolCall(OPENAI_CHAT_URL, k, model, request, stream),
+            parse: parseOpenAiToolReply,
+            reader: openAiToolStream,
+          }
+        : null;
+    }
+    case "gemini": {
+      const keys = getGeminiApiKeys();
+      return keys.length > 0
+        ? {
+            step,
+            keys,
+            call: (k, stream) =>
+              geminiToolCall(
+                `${GEMINI_API_BASE}/models/${model}${
+                  stream ? ":streamGenerateContent?alt=sse" : ":generateContent"
+                }`,
+                k,
+                request,
+                thinkingConfigFor(request.route, model),
+              ),
+            parse: parseGeminiToolReply,
+            reader: geminiToolStream,
+          }
+        : null;
+    }
+    case "groq":
+      return null;
+  }
 }
 
 function parseSseBlock(block: string): unknown | null {
@@ -797,54 +709,31 @@ function parseSseBlock(block: string): unknown | null {
   }
 }
 
-function mergeUsage(current: TransportUsage, body: unknown): TransportUsage {
-  const meta =
-    (body as { usageMetadata?: Record<string, unknown> } | null)
-      ?.usageMetadata ?? {};
-  const prompt = toNumber(meta.promptTokenCount);
-  const candidates = toNumber(meta.candidatesTokenCount);
-  const thoughts = toNumber(meta.thoughtsTokenCount);
-  if (prompt === 0 && candidates === 0 && thoughts === 0) return current;
-  return {
-    inputTokens: Math.max(current.inputTokens, prompt),
-    outputTokens: Math.max(current.outputTokens, candidates + thoughts),
-  };
-}
-
 /**
- * Streams `streamGenerateContent?alt=sse`. Deltas are passed to `onDelta` as
- * they arrive; the final result contains the full parts (including function
- * calls and thought signatures) for the next round.
+ * One streaming request against one provider, rotating keys before the first
+ * byte. Deltas go to `sink` as they arrive; the reader rebuilds the full reply.
  */
-export async function streamModelWithTools(
-  request: ToolTransportRequest,
+async function streamOnce(
+  plan: ToolPlan,
   sink: StreamSink,
-  deps: TransportDeps = defaultDeps,
-): Promise<ToolTransportResult> {
-  const keys = getGeminiApiKeys();
-  if (keys.length === 0) {
-    throw new AiGatewayError("not_configured", "No Gemini key configured");
-  }
-  const startedAt = deps.now();
-  const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
-  const start = nextKeyStartIndex("gemini", keys.length);
+  options: { timeoutMs: number; deadline: number; signal?: AbortSignal },
+  deps: TransportDeps,
+): Promise<ToolTurn> {
+  const { provider } = plan.step;
+  const start = nextKeyStartIndex(provider, plan.keys.length);
   let lastError: AttemptError = new AttemptError("server");
 
-  for (let k = 0; k < keys.length; k += 1) {
-    const key = keys[(start + k) % keys.length];
-    if (request.signal?.aborted) {
-      throw new AiGatewayError("aborted", "aborted");
-    }
-    const remaining = deadline - deps.now();
+  for (let k = 0; k < plan.keys.length; k += 1) {
+    const key = plan.keys[(start + k) % plan.keys.length];
+    const remaining = options.deadline - deps.now();
     if (remaining <= 1_000) throw new AttemptError("timeout");
+    if (options.signal?.aborted) throw new AttemptError("network");
 
-    const timeout = AbortSignal.timeout(
-      Math.min(request.route.timeoutMs, remaining),
-    );
-    const signal = request.signal
-      ? AbortSignal.any([request.signal, timeout])
+    const timeout = AbortSignal.timeout(Math.min(options.timeoutMs, remaining));
+    const signal = options.signal
+      ? AbortSignal.any([options.signal, timeout])
       : timeout;
-    const call = toolCall(key, request, true);
+    const call = plan.call(key, true);
 
     let response: Response;
     try {
@@ -855,67 +744,42 @@ export async function streamModelWithTools(
         signal,
       });
     } catch {
-      if (request.signal?.aborted) {
-        throw new AiGatewayError("aborted", "aborted");
-      }
       lastError = new AttemptError(signal.aborted ? "timeout" : "network");
-      if (lastError.retryable && k < keys.length - 1) continue;
-      throw toGatewayError(lastError, "gemini");
+      if (lastError.retryable && k < plan.keys.length - 1) continue;
+      throw lastError;
     }
 
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       lastError = new AttemptError(
-        classifyStatus("gemini", response.status, body),
+        classifyStatus(provider, response.status, body),
         response.status,
         response.headers?.get?.("retry-after") ?? null,
       );
-      if (lastError.kind === "auth" || lastError.kind === "rate_limited") {
-        if (k < keys.length - 1) continue;
+      if (
+        (lastError.kind === "auth" || lastError.kind === "rate_limited") &&
+        k < plan.keys.length - 1
+      ) {
+        continue;
       }
-      throw toGatewayError(lastError, "gemini");
+      throw lastError;
     }
+    if (!response.body) throw new AttemptError("empty");
 
-    if (!response.body) {
-      throw toGatewayError(new AttemptError("empty"), "gemini");
-    }
-
-    const reader = response.body.getReader();
+    const reader = plan.reader();
     const decoder = new TextDecoder();
+    const stream = response.body.getReader();
     let buffer = "";
-    let text = "";
-    const parts: GeminiPart[] = [];
-    let usage: TransportUsage = { inputTokens: 0, outputTokens: 0 };
-    let finishReason: string | null = null;
-    let sawPayload = false;
-
     const consume = async (block: string) => {
-      const body = parseSseBlock(block);
-      if (!body) return;
-      sawPayload = true;
-      usage = mergeUsage(usage, body);
-      const candidate = (
-        body as {
-          candidates?: Array<{
-            content?: { parts?: GeminiPart[] };
-            finishReason?: string;
-          }>;
-        }
-      ).candidates?.[0];
-      finishReason = candidate?.finishReason ?? finishReason;
-      for (const part of candidate?.content?.parts ?? []) {
-        parts.push(part);
-        if (part.thought === true) continue;
-        if (typeof part.text === "string" && part.text.length > 0) {
-          text += part.text;
-          await sink.onDelta({ type: "text", text: part.text });
-        }
-      }
+      const event = parseSseBlock(block);
+      if (!event) return;
+      const delta = reader.push(event);
+      if (delta) await sink.onDelta(delta);
     };
 
     try {
       while (true) {
-        const { done, value } = await reader.read();
+        const { done, value } = await stream.read();
         if (done) break;
         buffer = (buffer + decoder.decode(value, { stream: true })).replace(
           /\r\n/g,
@@ -931,34 +795,124 @@ export async function streamModelWithTools(
       }
       if (buffer.trim()) await consume(buffer);
     } catch (error) {
-      try {
-        await reader.cancel();
-      } catch {
-        // Already closed.
-      }
+      await stream.cancel().catch(() => undefined);
+      throw error instanceof AttemptError ? error : new AttemptError("network");
+    }
+    return reader.finish();
+  }
+  throw lastError;
+}
+
+/**
+ * Runs `attempt` down the route's chain with the same failover rules as
+ * `callModel`: credit breaker, deadline slices, and a Gemini or Groq 4xx other
+ * than 404 stopping the chain. Aborting the signal ends the call at once.
+ */
+async function runToolChain(
+  request: ToolTransportRequest,
+  deps: TransportDeps,
+  attempt: (
+    plan: ToolPlan,
+    options: { timeoutMs: number; deadline: number; signal?: AbortSignal },
+  ) => Promise<ToolTurn>,
+  canFailOver: () => boolean = () => true,
+): Promise<ToolTransportResult> {
+  const configured = request.route.chain.flatMap((step) => {
+    const plan = toolPlanFor(step, request);
+    return plan ? [plan] : [];
+  });
+  if (configured.length === 0) {
+    throw new AiGatewayError(
+      "not_configured",
+      "No AI provider keys configured",
+    );
+  }
+  if (request.signal?.aborted) throw new AiGatewayError("aborted", "aborted");
+
+  const startedAt = deps.now();
+  const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
+  const open = configured.filter(
+    (plan) => (breakerOpenUntil.get(plan.step.provider) ?? 0) <= startedAt,
+  );
+  const runnable = open.length > 0 ? open : configured;
+  let lastFailure: { error: AttemptError; provider: AiProvider } | null = null;
+
+  for (const [index, plan] of runnable.entries()) {
+    const { provider, model } = plan.step;
+    const laterProviders = runnable.length - 1 - index;
+    try {
+      const turn = await attempt(plan, {
+        timeoutMs: request.route.timeoutMs,
+        deadline: providerDeadline(deadline, laterProviders, deps.now()),
+        signal: request.signal,
+      });
+      return {
+        ...turn,
+        provider,
+        model,
+        latencyMs: deps.now() - startedAt,
+        fallbackUsed: plan !== configured[0],
+      };
+    } catch (error) {
       if (request.signal?.aborted) {
         throw new AiGatewayError("aborted", "aborted");
       }
-      throw toGatewayError(
-        error instanceof AttemptError ? error : new AttemptError("network"),
-        "gemini",
-      );
+      if (!(error instanceof AttemptError)) throw error;
+      if (!canFailOver()) throw toGatewayError(error, provider);
+      lastFailure = { error, provider };
+      if (error.kind === "credits") {
+        breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
+      }
+      if (endsChain(error, provider)) break;
     }
-
-    if (!sawPayload && text.length === 0 && parts.length === 0) {
-      throw toGatewayError(new AttemptError("empty"), "gemini");
-    }
-
-    return {
-      parts,
-      text,
-      provider: "gemini",
-      model: modelFor(request.route, "gemini"),
-      usage,
-      latencyMs: deps.now() - startedAt,
-      finishReason,
-    };
   }
+  throw lastFailure
+    ? toGatewayError(lastFailure.error, lastFailure.provider)
+    : new AiGatewayError("provider_error");
+}
 
-  throw toGatewayError(lastError, "gemini");
+/**
+ * One model round with tools down the route's chain (Claude, OpenAI, Gemini as
+ * the route orders them). Returns the neutral reply; the loop appends
+ * `message` to its history so each provider can echo its own blocks back.
+ */
+export function callModelWithTools(
+  request: ToolTransportRequest,
+  deps: TransportDeps = defaultDeps,
+): Promise<ToolTransportResult> {
+  return runToolChain(request, deps, (plan, options) =>
+    withRetries(
+      plan.step.provider,
+      plan.keys,
+      (key) => plan.call(key, false),
+      plan.parse,
+      options,
+      deps,
+    ),
+  );
+}
+
+/**
+ * Streams one round. Deltas reach `sink` as they arrive. Failover is allowed
+ * only until the first delta: after that the caller has already shown text, so
+ * a failure surfaces instead of starting another provider's answer.
+ */
+export function streamModelWithTools(
+  request: ToolTransportRequest,
+  sink: StreamSink,
+  deps: TransportDeps = defaultDeps,
+): Promise<ToolTransportResult> {
+  let emitted = false;
+  const guarded: StreamSink = {
+    onDelta: (delta) => {
+      emitted = true;
+      return sink.onDelta(delta);
+    },
+  };
+  return runToolChain(
+    request,
+    deps,
+    (plan, options) => streamOnce(plan, guarded, options, deps),
+    () => !emitted,
+  );
 }

@@ -59,7 +59,6 @@ const defaultDeps: ClientDeps = { callModel };
 
 /** Throws `disabled` / `not_configured` when the feature cannot run right now. */
 export function assertFeatureEnabled(feature: AiFeature): void {
-  // The assistant tool loop only speaks Gemini; Claude or OpenAI keys alone do not run it.
   const configured =
     feature === "assistant_chat" ? isAssistantConfigured() : isAiConfigured();
   if (!configured) {

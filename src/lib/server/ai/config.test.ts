@@ -148,15 +148,27 @@ describe("configured providers", () => {
     },
   );
 
-  it("turns receipts on with only a Claude or OpenAI key, assistant stays Gemini-only", () => {
+  it("turns the assistant on with only a Claude, OpenAI or Gemini key", () => {
     process.env.ANTHROPIC_API_KEY = "a";
+    expect(getAiStatus("admin")).toMatchObject({
+      enabled: true,
+      features: { receipt_extraction: true, assistant_chat: true },
+    });
+    delete process.env.ANTHROPIC_API_KEY;
+    process.env.OPENAI_API_KEY = "o";
+    expect(isAssistantConfigured()).toBe(true);
+    delete process.env.OPENAI_API_KEY;
+    process.env.GEMINI_API_KEY = "g";
+    expect(isAssistantConfigured()).toBe(true);
+  });
+
+  it("keeps the assistant off with only a Groq key, which has no tool adapter", () => {
+    process.env.GROQ_API_KEY = "q";
     expect(getAiStatus("admin")).toMatchObject({
       enabled: true,
       features: { receipt_extraction: true, assistant_chat: false },
     });
     expect(isAssistantConfigured()).toBe(false);
-    process.env.GEMINI_API_KEY = "g";
-    expect(getAiStatus("admin").features.assistant_chat).toBe(true);
   });
 });
 

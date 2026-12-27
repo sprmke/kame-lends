@@ -17,13 +17,18 @@ describe("feature routes", () => {
     process.env = { ...original };
   });
 
-  it("orders receipts Claude, OpenAI, Gemini, Groq and keeps the assistant on Gemini", () => {
+  it("orders receipts Claude, OpenAI, Gemini, Groq and the assistant Claude, OpenAI, Gemini", () => {
     expect(
       AI_FEATURE_ROUTES.receipt_extraction.chain.map((s) => s.provider),
     ).toEqual(["anthropic", "openai", "gemini", "groq"]);
     expect(
       AI_FEATURE_ROUTES.assistant_chat.chain.map((s) => s.provider),
-    ).toEqual(["gemini"]);
+    ).toEqual(["anthropic", "openai", "gemini"]);
+    expect(AI_FEATURE_ROUTES.assistant_chat.chain.map((s) => s.model)).toEqual([
+      "claude-sonnet-5-5",
+      "gpt-5.4-mini",
+      "gemini-3.8-flash",
+    ]);
   });
 
   it("uses the default models when no override is set", () => {

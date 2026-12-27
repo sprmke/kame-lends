@@ -137,6 +137,8 @@ vi.mock("./loop", () => ({
       finishReason: "STOP",
       provider: "gemini",
       model: "gemini-test",
+      costUsd: 0.0001,
+      fallbackUsed: false,
     } satisfies LoopResult;
   }),
 }));
@@ -363,6 +365,8 @@ describe("runAssistantTurn pipeline", () => {
         finishReason: "STOP",
         provider: "gemini",
         model: "gemini-test",
+        costUsd: 0.0001,
+        fallbackUsed: false,
       };
     });
     state.loopImpls.push((options) => {
@@ -394,6 +398,8 @@ describe("runAssistantTurn pipeline", () => {
         finishReason: "STOP",
         provider: "gemini",
         model: "gemini-test",
+        costUsd: 0.0001,
+        fallbackUsed: false,
       };
     });
 

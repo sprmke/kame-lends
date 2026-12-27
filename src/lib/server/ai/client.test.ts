@@ -429,10 +429,19 @@ describe("generateStructured", () => {
     ).rejects.toMatchObject({ code: "not_configured" });
   });
 
-  it("does not run the assistant on Claude or OpenAI keys alone", async () => {
+  it("runs the assistant on a Claude or OpenAI key alone", () => {
     delete process.env.GEMINI_API_KEY;
     process.env.ANTHROPIC_API_KEY = "ant-key";
+
+    expect(() => assertFeatureEnabled("assistant_chat")).not.toThrow();
+    delete process.env.ANTHROPIC_API_KEY;
     process.env.OPENAI_API_KEY = "oai-key";
+    expect(() => assertFeatureEnabled("assistant_chat")).not.toThrow();
+  });
+
+  it("does not run the assistant on a Groq key alone", async () => {
+    delete process.env.GEMINI_API_KEY;
+    process.env.GROQ_API_KEY = "groq-key";
 
     expect(() => assertFeatureEnabled("receipt_extraction")).not.toThrow();
     expect(() => assertFeatureEnabled("assistant_chat")).toThrowError(

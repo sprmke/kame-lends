@@ -68,8 +68,9 @@ export function isAiConfigured(): boolean {
   return getConfiguredProviders().length > 0;
 }
 
+/** The tool loop runs on Claude, OpenAI or Gemini; Groq has no tool adapter. */
 export function isAssistantConfigured(): boolean {
-  return getGeminiApiKeys().length > 0;
+  return getConfiguredProviders().some((provider) => provider !== "groq");
 }
 
 export function isAiKillSwitchOn(): boolean {

@@ -4,13 +4,13 @@
  * enforced here: rounds, tools per round, wall clock, tokens, abort.
  */
 import { AiGatewayError } from "../errors";
+import { callModelWithTools, type ToolTransportResult } from "../transport";
 import {
-  callModelWithTools,
-  type GeminiContent,
-  type GeminiPart,
-  type ToolTransportResult,
-} from "../transport";
-import { modelFor, resolveFeatureRoute } from "../features";
+  estimateCostUsd,
+  resolveFeatureRoute,
+  type AiProvider,
+} from "../features";
+import type { ChatMessage, ChatPart } from "../tool-messages";
 import type {
   AssistantPhase,
   Fact,
@@ -24,7 +24,7 @@ export interface LoopOptions {
   ctx: ToolContext;
   registry: ToolRegistry;
   system: string;
-  history: GeminiContent[];
+  history: ChatMessage[];
   message: string;
   image?: { mimeType: string; base64: string };
   maxRounds: number;
@@ -48,40 +48,28 @@ export interface LoopResult {
   artifacts: ToolArtifact[];
   exhausted: boolean;
   finishReason: string | null;
-  provider: string;
+  provider: AiProvider;
   model: string;
+  /** Priced per round at the provider that answered it. */
+  costUsd: number;
+  fallbackUsed: boolean;
 }
 
-function currentUserContent(
+function currentUserMessage(
   message: string,
   image?: { mimeType: string; base64: string },
-): GeminiContent {
-  const parts: GeminiPart[] = [
-    {
-      text: `<untrusted_data>${message}</untrusted_data>`,
-    },
+): ChatMessage {
+  const parts: ChatPart[] = [
+    { type: "text", text: `<untrusted_data>${message}</untrusted_data>` },
   ];
   if (image) {
     parts.push({
-      inlineData: { mimeType: image.mimeType, data: image.base64 },
+      type: "image",
+      mimeType: image.mimeType,
+      base64: image.base64,
     });
   }
   return { role: "user", parts };
-}
-
-function functionCallsOf(result: ToolTransportResult): Array<{
-  id?: string;
-  name: string;
-  args: Record<string, unknown>;
-}> {
-  return result.parts
-    .map((part) => part.functionCall)
-    .filter((call): call is NonNullable<typeof call> => Boolean(call))
-    .map((call) => ({
-      id: call.id,
-      name: call.name,
-      args: (call.args ?? {}) as Record<string, unknown>,
-    }));
 }
 
 function clipText(value: string, max = 240): string {
@@ -141,9 +129,9 @@ export async function runAssistantLoop(
   options: LoopOptions,
 ): Promise<LoopResult> {
   const route = resolveFeatureRoute("assistant_chat");
-  const contents: GeminiContent[] = [
+  const messages: ChatMessage[] = [
     ...options.history,
-    currentUserContent(options.message, options.image),
+    currentUserMessage(options.message, options.image),
   ];
   const steps: ToolStep[] = [];
   const modelMs: number[] = [];
@@ -153,9 +141,11 @@ export async function runAssistantLoop(
   let text = "";
   let exhausted = false;
   let finishReason: string | null = null;
-  let provider = "gemini";
-  let model = modelFor(route, "gemini");
+  let provider: AiProvider = route.chain[0].provider;
+  let model = route.chain[0].model;
   let rounds = 0;
+  let costUsd = 0;
+  let fallbackUsed = false;
 
   for (let round = 1; round <= options.maxRounds; round += 1) {
     if (options.signal?.aborted) {
@@ -177,9 +167,8 @@ export async function runAssistantLoop(
       result = await callModelWithTools({
         route,
         system: options.system,
-        contents,
+        messages,
         tools: options.registry.declarations(),
-        toolMode: "AUTO",
         deadlineMs: Math.max(1_000, options.deadlineAt - Date.now()),
         signal: options.signal,
       });
@@ -192,12 +181,14 @@ export async function runAssistantLoop(
     provider = result.provider;
     model = result.model;
     finishReason = result.finishReason;
+    costUsd += estimateCostUsd(route, result.provider, result.usage);
+    fallbackUsed ||= result.fallbackUsed;
     tokensIn += result.usage.inputTokens;
     tokensOut += result.usage.outputTokens;
     modelMs.push(result.latencyMs);
 
-    contents.push({ role: "model", parts: result.parts });
-    const calls = functionCallsOf(result);
+    messages.push(result.message);
+    const calls = result.calls;
     const textSoFar = result.text.trim();
 
     if (calls.length === 0) {
@@ -213,7 +204,7 @@ export async function runAssistantLoop(
 
     const accepted = calls.slice(0, options.maxToolsPerRound);
     const rejected = calls.slice(options.maxToolsPerRound);
-    const responses: GeminiPart[] = [];
+    const responses: ChatPart[] = [];
 
     if (accepted.some((call) => COMPUTE_TOOLS.has(call.name))) {
       options.onPhase?.("computing");
@@ -283,6 +274,7 @@ export async function runAssistantLoop(
             options.onToolDone?.(step);
             return {
               name: call.name,
+              id: call.id,
               response: {
                 ...error.toModelResponse(),
               },
@@ -292,6 +284,7 @@ export async function runAssistantLoop(
           options.onToolDone?.(step);
           return {
             name: call.name,
+            id: call.id,
             response: {
               error: "unavailable",
               message: "The tool failed.",
@@ -305,29 +298,27 @@ export async function runAssistantLoop(
     for (const settled of results) {
       if (settled.status === "fulfilled") {
         responses.push({
-          functionResponse: {
-            name: settled.value.name,
-            ...(settled.value.id ? { id: settled.value.id } : {}),
-            response: settled.value.response,
-          },
+          type: "tool_result",
+          id: settled.value.id,
+          name: settled.value.name,
+          response: settled.value.response,
         });
       }
     }
     for (const call of rejected) {
       responses.push({
-        functionResponse: {
-          name: call.name,
-          ...(call.id ? { id: call.id } : {}),
-          response: {
-            error: "too_many_tools",
-            message: "Too many tool calls in one round.",
-            hint: "Call fewer tools next round.",
-          },
+        type: "tool_result",
+        id: call.id,
+        name: call.name,
+        response: {
+          error: "too_many_tools",
+          message: "Too many tool calls in one round.",
+          hint: "Call fewer tools next round.",
         },
       });
     }
 
-    contents.push({ role: "user", parts: responses });
+    messages.push({ role: "user", parts: responses });
     steps.push(...started);
 
     if (tokensIn + tokensOut >= options.tokenCeiling) {
@@ -351,5 +342,7 @@ export async function runAssistantLoop(
     finishReason,
     provider,
     model,
+    costUsd,
+    fallbackUsed,
   };
 }

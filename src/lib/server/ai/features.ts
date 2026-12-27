@@ -42,6 +42,7 @@ export interface AiFeatureRoute {
  * Prices checked 2026-12-20 on the providers' pricing pages:
  * - Claude Sonnet 5.5: $2 in / $10 out per 1M tokens (platform.claude.com pricing).
  * - OpenAI gpt-5.5: $5 in / $30 out (developers.openai.com model page).
+ * - OpenAI gpt-5.4-mini: $0.75 in / $4.50 out (developers.openai.com model page, 2026-12-27).
  */
 export const AI_FEATURE_ROUTES: Record<AiFeature, AiFeatureRoute> = {
   receipt_extraction: {
@@ -74,10 +75,18 @@ export const AI_FEATURE_ROUTES: Record<AiFeature, AiFeatureRoute> = {
     timeoutMs: 30_000,
     deadlineMs: 55_000,
   },
-  // The tool loop speaks Gemini only until the Claude and OpenAI adapter in
-  // https://github.com/sprmke/kame-lends/issues/62 lands.
   assistant_chat: {
     chain: [
+      {
+        provider: "anthropic",
+        model: "claude-sonnet-5-5",
+        price: { inputPerM: 2, outputPerM: 10 },
+      },
+      {
+        provider: "openai",
+        model: "gpt-5.4-mini",
+        price: { inputPerM: 0.75, outputPerM: 4.5 },
+      },
       {
         provider: "gemini",
         model: "gemini-3.8-flash",
