@@ -9,6 +9,7 @@ import {
   debtInterestPeriods,
   debtReceivedPayments,
   debts,
+  interestPeriods,
   investors,
   loanGroupLoans,
   loanGroupMembers,
@@ -557,7 +558,15 @@ describe("agent operations stay on the user's own data", () => {
     expect(one.status).toBe(404);
   });
 
+  /** The fixture's period is fully paid, and a paid period takes no more. */
+  const leaveInterestToPay = () =>
+    db
+      .update(interestPeriods)
+      .set({ interestRate: "6" })
+      .where(eq(interestPeriods.id, mine.keepPeriodId));
+
   it("refuses a payment split on another user's interest period", async () => {
+    await leaveInterestToPay();
     const [submission] = await db
       .insert(loanPaymentSubmissions)
       .values({
@@ -598,6 +607,7 @@ describe("agent operations stay on the user's own data", () => {
   });
 
   it("accepts a split on another share of the same investor, not another investor's", async () => {
+    await leaveInterestToPay();
     // As the app proposes it when an investor's first share has no periods.
     const [secondShare] = await db
       .insert(loanInvestors)
