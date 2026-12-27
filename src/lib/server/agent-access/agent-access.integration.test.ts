@@ -10,6 +10,9 @@ import {
   debtReceivedPayments,
   debts,
   investors,
+  loanGroupLoans,
+  loanGroupMembers,
+  loanGroups,
   loanInvestors,
   loanPaymentSubmissions,
   loanRequests,
@@ -201,6 +204,14 @@ describe("agent token sign-in", () => {
     }
   });
 
+  it("sends the usual API headers with a refusal", async () => {
+    const response = await call("GET", "/api/agent/loans", {
+      token: "kame_agt_wrong",
+    });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
   it("answers 401 for a bad token even with a valid cookie", async () => {
     const cookie = mine.ownerId;
     expect((await call("GET", "/api/loans", { cookie })).status).toBe(200);
@@ -257,6 +268,23 @@ describe("agent operations are default deny", () => {
       const response = await call(method, path, { token: readWrite.token });
       expect(response.status, `${method} ${path}`).toBe(403);
     }
+  });
+
+  it("logs a refused write to a route that is not listed", async () => {
+    const { token, id } = await insertToken(mine.ownerId);
+    await call("GET", "/api/backup", { token });
+    await call("PUT", "/api/push/preferences", { token, body: {} });
+    await call("DELETE", "/api/does-not-exist", { token });
+    const events = await db.query.agentWriteEvents.findMany({
+      where: eq(agentWriteEvents.tokenId, id),
+      orderBy: (table, { asc }) => [asc(table.id)],
+    });
+    expect(
+      events.map(({ operation, path, status }) => [operation, path, status]),
+    ).toEqual([
+      ["unlisted", "/api/push/preferences", 403],
+      ["unlisted", "/api/does-not-exist", 403],
+    ]);
   });
 
   it("answers 403 for a write with a read token, and writes nothing", async () => {
@@ -546,6 +574,77 @@ describe("agent operations stay on the user's own data", () => {
   });
 });
 
+describe("agent loans and groups", () => {
+  const loanBody = (groupIds: number[]) => ({
+    loanData: { loanName: "Agent loan", type: "Agent", dueDate: "2027-01-31" },
+    investorData: [
+      {
+        investorId: mine.keepInvestorId,
+        amount: 100,
+        sentDate: "2026-01-31",
+        receiptImageUrl: RECEIPT,
+      },
+    ],
+    groupIds,
+  });
+
+  it("never adds a new loan to a group another user created", async () => {
+    const [own, shared] = await db
+      .insert(loanGroups)
+      .values([
+        { creatorUserId: mine.ownerId, name: "Own" },
+        { creatorUserId: theirs.ownerId, name: "Shared" },
+      ])
+      .returning();
+    await db
+      .insert(loanGroupMembers)
+      .values({ groupId: shared.id, userId: mine.ownerId });
+    const created: number[] = [];
+    for (const groupIds of [[shared.id], [own.id]]) {
+      const response = await call("POST", "/api/loans", {
+        token: readWrite.token,
+        body: loanBody(groupIds),
+      });
+      expect(response.status).toBe(201);
+      created.push((await response.json()).id);
+    }
+    const links = await db.query.loanGroupLoans.findMany({
+      where: inArray(loanGroupLoans.groupId, [own.id, shared.id]),
+    });
+    expect(links.map(({ groupId, loanId }) => [groupId, loanId])).toEqual([
+      [own.id, created[1]],
+    ]);
+    await db.delete(loans).where(inArray(loans.id, created));
+    await db
+      .delete(loanGroups)
+      .where(inArray(loanGroups.id, [own.id, shared.id]));
+  });
+
+  it("answers 404 for a payment on an allocation that was removed", async () => {
+    const extra = await createLoanFixture();
+    const { token } = await insertToken(extra.ownerId);
+    const [payment] = await db
+      .insert(receivedPayments)
+      .values({
+        loanInvestorId: extra.dropAllocationId,
+        amount: "10.00",
+        receivedDate: new Date("2026-03-02"),
+      })
+      .returning();
+    await db
+      .update(loanInvestors)
+      .set({ deletedAt: new Date() })
+      .where(eq(loanInvestors.id, extra.dropAllocationId));
+    const response = await call(
+      "DELETE",
+      `/api/received-payments/${payment.id}`,
+      { token },
+    );
+    expect(response.status).toBe(404);
+    await cleanupLoanFixture(extra);
+  });
+});
+
 describe("agent work on the user's own loan", () => {
   it("reads it, records a payment without an Origin check, and audits the write", async () => {
     const { token, id } = await insertToken(mine.ownerId);
@@ -683,7 +782,15 @@ it("removes a user's tokens and audit rows with the user", async () => {
   const id = `agent-gone-${Date.now()}`;
   await db.insert(users).values({ id, email: `${id}@example.test` });
   const token = await insertToken(id);
+  await db
+    .insert(agentWriteEvents)
+    .values({ tokenId: token.id, operation: "test", path: "/" });
   await db.delete(users).where(eq(users.id, id));
+  expect(
+    await db.query.agentWriteEvents.findFirst({
+      where: eq(agentWriteEvents.tokenId, token.id),
+    }),
+  ).toBeUndefined();
   expect(
     await db.query.agentTokens.findFirst({
       where: eq(agentTokens.id, token.id),

@@ -45,6 +45,8 @@ function forbidden(message: string): Response {
   return json({ error: message }, { status: 403 });
 }
 
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 async function checkAndRun(
   event: RequestEvent,
   operation: AgentOperation,
@@ -84,7 +86,17 @@ export async function runAgentOperation(
   }
 
   const operation = findAgentOperation(event.request.method, event.route.id);
-  if (!operation) return forbidden("Not available to agent tokens");
+  if (!operation) {
+    if (!READ_METHODS.has(event.request.method)) {
+      await db.insert(agentWriteEvents).values({
+        tokenId: agent.tokenId,
+        operation: "unlisted",
+        path: event.url.pathname,
+        status: 403,
+      });
+    }
+    return forbidden("Not available to agent tokens");
+  }
   if (operation.access === "read") {
     return checkAndRun(event, operation, agent, run);
   }
