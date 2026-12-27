@@ -519,6 +519,23 @@ describe("provider chain", () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it("moves a Gemini 404 (retired model) on to Groq", async () => {
+      delete process.env.ANTHROPIC_API_KEY;
+      delete process.env.OPENAI_API_KEY;
+      Object.assign(process.env, { GEMINI_API_KEY: "g", GROQ_API_KEY: "q" });
+      const { fetchMock, deps } = setup();
+      fetchMock.mockImplementation(async (url: string) =>
+        String(url).includes("generativelanguage")
+          ? httpError(404, { error: { message: "model not found" } })
+          : openAiOk(),
+      );
+
+      const result = await callModel(request, deps);
+
+      expect(result).toMatchObject({ provider: "groq", fallbackUsed: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it("surfaces the last provider's failure when the whole chain fails", async () => {
       const { fetchMock, deps } = setup();
       fetchMock.mockImplementation(async (url: string) =>

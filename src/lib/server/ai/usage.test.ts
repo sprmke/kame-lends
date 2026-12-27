@@ -39,6 +39,16 @@ describe("getDailyCostUsd", () => {
     expect(params).toContain("user-1");
   });
 
+  it("sums the feature it is asked for", async () => {
+    await getDailyCostUsd("user-1", "receipt_extraction");
+
+    const { params } = new PgDialect().sqlToQuery(
+      where.mock.calls[0][0] as SQL,
+    );
+    expect(params).toContain("receipt_extraction");
+    expect(params).not.toContain("assistant_chat");
+  });
+
   it("returns 0 when the sum is empty", async () => {
     rows.value = [];
     expect(await getDailyCostUsd("user-1")).toBe(0);
