@@ -32,6 +32,10 @@ export interface LoopOptions {
   tokenCeiling: number;
   deadlineAt: number;
   signal?: AbortSignal;
+  /** Start the turn on this provider (a retry stays on the one that answered). */
+  preferProvider?: AiProvider;
+  /** Providers that already failed this turn; skipped while another is left. */
+  avoidProviders?: AiProvider[];
   onPhase?: (phase: AssistantPhase) => void;
   onToolStart?: (step: ToolStep) => void;
   onToolDone?: (step: ToolStep) => void;
@@ -53,6 +57,8 @@ export interface LoopResult {
   /** Priced per round at the provider that answered it. */
   costUsd: number;
   fallbackUsed: boolean;
+  /** Providers that failed during this turn (not the one that answered last). */
+  failedProviders: AiProvider[];
 }
 
 function currentUserMessage(
@@ -146,7 +152,8 @@ export async function runAssistantLoop(
   let rounds = 0;
   let costUsd = 0;
   let fallbackUsed = false;
-  let preferProvider: AiProvider | undefined;
+  let preferProvider: AiProvider | undefined = options.preferProvider;
+  const failedProviders = new Set<AiProvider>(options.avoidProviders ?? []);
 
   for (let round = 1; round <= options.maxRounds; round += 1) {
     if (options.signal?.aborted) {
@@ -173,6 +180,7 @@ export async function runAssistantLoop(
         deadlineMs: Math.max(1_000, options.deadlineAt - Date.now()),
         signal: options.signal,
         preferProvider,
+        avoidProviders: [...failedProviders],
         onWastedUsage: (wastedProvider, wasted) => {
           tokensIn += wasted.inputTokens;
           tokensOut += wasted.outputTokens;
@@ -191,6 +199,7 @@ export async function runAssistantLoop(
     costUsd += estimateCostUsd(route, result.provider, result.usage);
     fallbackUsed ||= result.fallbackUsed;
     preferProvider = result.provider;
+    for (const failed of result.failedProviders) failedProviders.add(failed);
     tokensIn += result.usage.inputTokens;
     tokensOut += result.usage.outputTokens;
     modelMs.push(result.latencyMs);
@@ -359,5 +368,6 @@ export async function runAssistantLoop(
     model,
     costUsd,
     fallbackUsed,
+    failedProviders: [...failedProviders],
   };
 }

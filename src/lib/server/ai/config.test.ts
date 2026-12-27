@@ -28,6 +28,7 @@ const MANAGED = [
   "AI_DISABLED_TOOLS",
   "AI_DAILY_CALLS_PER_USER",
   "AI_ASSISTANT_ROLLOUT",
+  "AI_ASSISTANT_PROVIDER_ORDER",
   "AI_ASSISTANT_DAILY_TURNS_PER_USER",
   "AI_DAILY_COST_USD_PER_USER",
   "AI_ASSISTANT_TURN_TOKEN_CEILING",
@@ -158,6 +159,15 @@ describe("configured providers", () => {
     process.env.OPENAI_API_KEY = "o";
     expect(isAssistantConfigured()).toBe(true);
     delete process.env.OPENAI_API_KEY;
+    process.env.GEMINI_API_KEY = "g";
+    expect(isAssistantConfigured()).toBe(true);
+  });
+
+  it("counts only the providers the assistant chain order still lists", () => {
+    process.env.ANTHROPIC_API_KEY = "a";
+    expect(isAssistantConfigured()).toBe(true);
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "gemini";
+    expect(isAssistantConfigured()).toBe(false);
     process.env.GEMINI_API_KEY = "g";
     expect(isAssistantConfigured()).toBe(true);
   });

@@ -6,7 +6,12 @@ const state = vi.hoisted(() => ({
   messages: [] as Array<Record<string, unknown>>,
   updates: [] as Array<{ id: string; patch: Record<string, unknown> }>,
   deletedReplies: [] as Array<{ conversationId: string; after: string }>,
-  loopCalls: [] as Array<{ history: unknown[]; message: string }>,
+  loopCalls: [] as Array<{
+    history: unknown[];
+    message: string;
+    preferProvider?: string;
+    avoidProviders?: string[];
+  }>,
   loopImpls: [] as Array<
     (options: unknown) => LoopResult | Promise<LoopResult>
   >,
@@ -103,6 +108,8 @@ vi.mock("./loop", () => ({
     const typed = options as {
       history: unknown[];
       message: string;
+      preferProvider?: string;
+      avoidProviders?: string[];
       ctx: {
         facts: { addMoney: (value: number, label: string) => void };
         addArtifact: (artifact: ToolArtifact) => void;
@@ -112,6 +119,8 @@ vi.mock("./loop", () => ({
     state.loopCalls.push({
       history: [...typed.history],
       message: typed.message,
+      preferProvider: typed.preferProvider,
+      avoidProviders: typed.avoidProviders,
     });
     const impl = state.loopImpls.shift();
     if (impl) return impl(options);
@@ -139,6 +148,7 @@ vi.mock("./loop", () => ({
       model: "gemini-test",
       costUsd: 0.0001,
       fallbackUsed: false,
+      failedProviders: [],
     } satisfies LoopResult;
   }),
 }));
@@ -363,7 +373,8 @@ describe("runAssistantTurn pipeline", () => {
         artifacts: typed.ctx.artifacts ?? [],
         exhausted: false,
         finishReason: "STOP",
-        provider: "gemini",
+        provider: "openai",
+        failedProviders: ["gemini"],
         model: "gemini-test",
         costUsd: 0.0001,
         fallbackUsed: true,
@@ -400,12 +411,18 @@ describe("runAssistantTurn pipeline", () => {
         model: "gemini-test",
         costUsd: 0.0001,
         fallbackUsed: false,
+        failedProviders: [],
       };
     });
 
     const value = callInput();
     await runAssistantTurn(value);
     expect(state.loopCalls).toHaveLength(2);
+    expect(state.loopCalls[0].preferProvider).toBeUndefined();
+    expect(state.loopCalls[1]).toMatchObject({
+      preferProvider: "openai",
+      avoidProviders: ["gemini"],
+    });
     const blocks = value.events.at(-1);
     expect(blocks?.type).toBe("blocks");
     if (blocks?.type === "blocks") {

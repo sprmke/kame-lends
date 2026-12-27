@@ -11,6 +11,7 @@ import { runAssistantLoop } from "./loop";
 import { ToolRegistry, defineTool } from "./registry";
 import { FactStore } from "./facts";
 import type { ToolArtifact } from "$lib/assistant/types";
+import type { AiProvider } from "../features";
 
 const demo = defineTool({
   name: "demo",
@@ -54,6 +55,7 @@ function result(parts: ChatPart[]) {
     latencyMs: 5,
     finishReason: "STOP",
     fallbackUsed: false,
+    failedProviders: [] as AiProvider[],
   };
 }
 
@@ -406,6 +408,59 @@ describe("runAssistantLoop", () => {
     expect(loop.costUsd).toBeCloseTo(2 + 0.75, 6);
     expect(loop.provider).toBe("openai");
     expect(loop.fallbackUsed).toBe(true);
+  });
+
+  it("skips a provider that failed earlier in the turn on later rounds", async () => {
+    vi.mocked(callModelWithTools)
+      .mockResolvedValueOnce({
+        ...result([call("demo")]),
+        provider: "openai",
+        model: "gpt-5.4-mini",
+        fallbackUsed: true,
+        failedProviders: ["gemini", "anthropic"],
+      })
+      .mockResolvedValueOnce(result([say("Done.")]));
+
+    const loop = await runAssistantLoop({
+      ctx: ctx(),
+      registry,
+      system: "system",
+      history: [],
+      message: "question",
+      maxRounds: 3,
+      maxToolsPerRound: 2,
+      tokenCeiling: 5_000_000,
+      deadlineAt: Date.now() + 30_000,
+    });
+
+    const sent = vi
+      .mocked(callModelWithTools)
+      .mock.calls.map(([request]) => request.avoidProviders);
+    expect(sent).toEqual([[], ["gemini", "anthropic"]]);
+    expect(loop.failedProviders).toEqual(["gemini", "anthropic"]);
+  });
+
+  it("starts on the provider and avoid list it is given", async () => {
+    vi.mocked(callModelWithTools).mockResolvedValueOnce(result([say("Done.")]));
+
+    await runAssistantLoop({
+      ctx: ctx(),
+      registry,
+      system: "system",
+      history: [],
+      message: "question",
+      maxRounds: 3,
+      maxToolsPerRound: 2,
+      tokenCeiling: 5_000_000,
+      deadlineAt: Date.now() + 30_000,
+      preferProvider: "openai",
+      avoidProviders: ["gemini"],
+    });
+
+    expect(vi.mocked(callModelWithTools).mock.calls[0][0]).toMatchObject({
+      preferProvider: "openai",
+      avoidProviders: ["gemini"],
+    });
   });
 
   it("keeps later rounds on the provider that answered after a failover", async () => {

@@ -285,6 +285,44 @@ describe("assistant provider chain", () => {
     ).toEqual(["api.openai.com", "api.anthropic.com"]);
   });
 
+  it("skips providers that already failed this turn and reports who failed", async () => {
+    const { fetchMock, deps } = setup();
+    fetchMock.mockImplementation(async (url: string) => {
+      const host = new URL(url).host;
+      if (host === "api.openai.com") return failure(500);
+      return geminiAnswer();
+    });
+
+    const result = await callModelWithTools(
+      request({ preferProvider: "openai", avoidProviders: ["anthropic"] }),
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      provider: "gemini",
+      failedProviders: ["openai"],
+    });
+    expect(
+      fetchMock.mock.calls
+        .map(hostOf)
+        .filter((h, i, all) => all.indexOf(h) === i),
+    ).toEqual(["api.openai.com", "generativelanguage.googleapis.com"]);
+  });
+
+  it("still uses an avoided provider when it is the only one configured", async () => {
+    const { fetchMock, deps } = setup();
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    fetchMock.mockResolvedValue(claudeCall());
+
+    const result = await callModelWithTools(
+      request({ avoidProviders: ["anthropic"] }),
+      deps,
+    );
+
+    expect(result.provider).toBe("anthropic");
+  });
+
   it("skips a Claude that ran out of credits until its window passes", async () => {
     const { fetchMock, deps, now } = setup();
     fetchMock.mockImplementation(async (url: string) =>

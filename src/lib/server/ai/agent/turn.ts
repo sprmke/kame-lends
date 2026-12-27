@@ -529,6 +529,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
   const runAttempt = async (
     facts: FactStore,
     suffix?: string,
+    carry?: LoopResult,
   ): Promise<{ loop: LoopResult; ctx: ToolContext }> => {
     const ctx = createToolContext({
       userId: input.userId,
@@ -557,6 +558,8 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
       tokenCeiling: limits.tokenCeiling,
       deadlineAt,
       signal: input.signal,
+      preferProvider: carry?.provider,
+      avoidProviders: carry?.failedProviders,
       onPhase: (phase) => input.emit({ type: "phase", phase }),
       onToolStart: (step) =>
         input.emit({
@@ -606,7 +609,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
           "; ",
         )}). Write the answer again using only {{fN}} tokens for every number. Do not type digits.`;
       facts = new FactStore();
-      const retry = await runAttempt(facts, violationNote);
+      const retry = await runAttempt(facts, violationNote, attempt.loop);
       modelMs = [...modelMs, ...retry.loop.modelMs];
       toolMs = [...toolMs, ...retry.loop.toolMs];
       const first = attempt.loop;

@@ -601,6 +601,12 @@ export interface ToolTransportRequest extends ToolRequest {
    * on the failing one again and handing it another provider's tool calls.
    */
   preferProvider?: AiProvider;
+  /**
+   * Providers that already failed earlier in this turn. They are skipped unless
+   * nothing else is configured, so a provider that failed is not handed another
+   * provider's tool calls on a later round.
+   */
+  avoidProviders?: AiProvider[];
   /** An attempt that was billed but gave an unusable reply, so the caller can meter it. */
   onWastedUsage?: (provider: AiProvider, usage: TransportUsage) => void;
 }
@@ -610,6 +616,8 @@ export interface ToolTransportResult extends ToolTurn {
   model: string;
   latencyMs: number;
   fallbackUsed: boolean;
+  /** Providers that failed in this call before one answered. */
+  failedProviders: AiProvider[];
 }
 
 export interface StreamSink {
@@ -828,7 +836,11 @@ async function runToolChain(
   const open = configured.filter(
     (plan) => (breakerOpenUntil.get(plan.step.provider) ?? 0) <= startedAt,
   );
-  const usable = open.length > 0 ? open : configured;
+  const usableAll = open.length > 0 ? open : configured;
+  const fresh = usableAll.filter(
+    (plan) => !request.avoidProviders?.includes(plan.step.provider),
+  );
+  const usable = fresh.length > 0 ? fresh : usableAll;
   const preferred = usable.find(
     (plan) => plan.step.provider === request.preferProvider,
   );
@@ -836,6 +848,7 @@ async function runToolChain(
     ? [preferred, ...usable.filter((plan) => plan !== preferred)]
     : usable;
   let lastFailure: { error: AttemptError; provider: AiProvider } | null = null;
+  const failedProviders: AiProvider[] = [];
 
   for (const [index, plan] of runnable.entries()) {
     const { provider, model } = plan.step;
@@ -852,6 +865,7 @@ async function runToolChain(
         model,
         latencyMs: deps.now() - startedAt,
         fallbackUsed: plan !== configured[0],
+        failedProviders,
       };
     } catch (error) {
       if (request.signal?.aborted) {
@@ -860,6 +874,7 @@ async function runToolChain(
       if (!(error instanceof AttemptError)) throw error;
       if (!canFailOver()) throw toGatewayError(error, provider);
       lastFailure = { error, provider };
+      failedProviders.push(provider);
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
