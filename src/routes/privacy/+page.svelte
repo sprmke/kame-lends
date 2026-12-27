@@ -25,9 +25,10 @@
 			The Ask Kame assistant is also optional. When you ask a question, the app looks up the records
 			you are allowed to see and sends your question and those results, such as borrower and
 			investor names and loan details, to an AI provider (Anthropic, OpenAI, or Google) so it
-			can write the answer. Follow-up questions also send the recent messages of that conversation.
-			Conversations are stored in the app for 90 days by default, you can delete them, and they
-			are not shared with other users.
+			can write the answer. Follow-up questions also send the recent messages of that conversation
+			and a short summary of your older questions in it. Conversations are deleted after about 90
+			days, when the cleanup next runs. You can delete them sooner, and they are not shared with
+			other users.
 		</p>
 	</section>
 
