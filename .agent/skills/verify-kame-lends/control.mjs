@@ -546,8 +546,10 @@ async function drive(command, args, flags) {
       .replace(/\W+/g, "-")
       .replace(/^-|-$/g, "");
     const width = page.viewportSize().width;
-    const name = `${slug || "home"}-${width}.png`;
-    const file = path.resolve(args[0] ?? path.join(EVIDENCE, head(), name));
+    const name = `${slug || "home"}-${width}`;
+    const file = path.resolve(
+      args[0] ?? unusedPath(path.join(EVIDENCE, head()), name),
+    );
     if (inRoot(file) && !file.startsWith(`${DIR}${path.sep}`)) {
       fail(`${file} is in the repo`, "save under .local/verify or outside it");
     }
@@ -580,6 +582,13 @@ async function main(argv) {
   }
   process.stdout.write(`${JSON.stringify({ command, ...result }, null, 2)}\n`);
   return result.ok ? 0 : 1;
+}
+
+export function unusedPath(dir, name) {
+  let file = path.join(dir, `${name}.png`);
+  for (let n = 2; fs.existsSync(file); n++)
+    file = path.join(dir, `${name}-${n}.png`);
+  return file;
 }
 
 export const exitAfterFlush = (code) =>

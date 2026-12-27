@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { owned, parseArgs, readState } from "./control.mjs";
+import { owned, parseArgs, readState, unusedPath } from "./control.mjs";
 
 const CONTROL = fileURLToPath(new URL("./control.mjs", import.meta.url));
 const run = (...argv) =>
@@ -93,5 +93,18 @@ describe("verify-kame-lends control CLI", () => {
     fs.rmSync(dir, { recursive: true, force: true });
     expect(error?.message).toContain(file);
     expect(error?.hint).toMatch(/delete it/);
+  });
+
+  it("numbers a default screenshot name instead of overwriting one", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-shot-"));
+    const first = unusedPath(dir, "loans-1280");
+    fs.writeFileSync(first, "");
+    const second = unusedPath(dir, "loans-1280");
+    fs.writeFileSync(second, "");
+    const third = unusedPath(dir, "loans-1280");
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(path.basename(first)).toBe("loans-1280.png");
+    expect(path.basename(second)).toBe("loans-1280-2.png");
+    expect(path.basename(third)).toBe("loans-1280-3.png");
   });
 });

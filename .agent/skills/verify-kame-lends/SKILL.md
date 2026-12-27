@@ -50,8 +50,8 @@ node $C press Escape
 ## Evidence
 
 `node $C screenshot [file.png] [--width 375|768|1280] [--full]` writes a PNG, by default to
-`.local/verify/evidence/<HEAD>/<path>-<width>.png` (gitignored, kept by `down`); a file inside the repo must be under
-`.local/verify`. The width stays for later commands. Attach with `st-agent evidence upload <pr url> --file <abs png>`;
+`.local/verify/evidence/<HEAD>/<path>-<width>.png`, numbered `-2`, `-3` when that name is taken (gitignored, kept
+by `down`); a file inside the repo must be under `.local/verify`. The width stays for later commands. Attach with `st-agent evidence upload <pr url> --file <abs png>`;
 never commit media.
 
 - Drive the real user path (links, buttons, forms), not test-only endpoints.
