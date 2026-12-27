@@ -299,6 +299,109 @@ describe("Claude tool adapter", () => {
   });
 });
 
+describe("broken tool arguments", () => {
+  it("flags Claude tool input that was cut off mid-stream instead of running it with {}", () => {
+    const reader = anthropicToolStream();
+    feed(reader, [
+      {
+        type: "content_block_start",
+        index: 0,
+        content_block: {
+          type: "tool_use",
+          id: "toolu_x",
+          name: "get_loan",
+          input: {},
+        },
+      },
+      {
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "input_json_delta", partial_json: '{"id": 7, "ro' },
+      },
+    ]);
+
+    const turn = reader.finish();
+
+    expect(turn.calls).toEqual([
+      { id: "toolu_x", name: "get_loan", args: {}, argsInvalid: true },
+    ]);
+  });
+
+  it("flags OpenAI tool arguments that are not a JSON object", () => {
+    const turn = parseOpenAiToolReply({
+      choices: [
+        {
+          message: {
+            tool_calls: [
+              { id: "c1", function: { name: "get_loan", arguments: "{oops" } },
+              { id: "c2", function: { name: "get_loan", arguments: "[1]" } },
+              { id: "c3", function: { name: "get_loan", arguments: "" } },
+            ],
+          },
+        },
+      ],
+    });
+
+    expect(turn.calls).toEqual([
+      { id: "c1", name: "get_loan", args: {}, argsInvalid: true },
+      { id: "c2", name: "get_loan", args: {}, argsInvalid: true },
+      { id: "c3", name: "get_loan", args: {} },
+    ]);
+  });
+
+  it("drops an OpenAI tool call that has no name", () => {
+    const turn = parseOpenAiToolReply({
+      choices: [
+        {
+          message: {
+            content: "Hi",
+            tool_calls: [{ id: "c1", function: { arguments: "{}" } }],
+          },
+        },
+      ],
+    });
+    expect(turn.calls).toEqual([]);
+  });
+});
+
+describe("Claude stream errors", () => {
+  it.each([
+    ["rate_limit_error", "rate_limited"],
+    ["authentication_error", "auth"],
+    ["permission_error", "auth"],
+    ["api_error", "server"],
+    ["invalid_request_error", "bad_request"],
+  ])("maps %s to %s", (type, kind) => {
+    expect(() =>
+      anthropicToolStream().push({ type: "error", error: { type } }),
+    ).toThrowError(expect.objectContaining({ kind }));
+  });
+
+  it("does not echo a whitespace-only text block back to Claude", () => {
+    const sent = body(
+      anthropicToolCall("u", "k", "m", {
+        route,
+        system: "s",
+        messages: [
+          {
+            role: "assistant",
+            parts: [{ type: "text", text: "Hi" }],
+            native: {
+              provider: "anthropic",
+              data: [
+                { type: "text", text: "  " },
+                { type: "text", text: "Hi" },
+              ],
+            },
+          },
+        ],
+      }),
+    ) as { messages: Array<{ content: unknown[] }> };
+
+    expect(sent.messages[0].content).toEqual([{ type: "text", text: "Hi" }]);
+  });
+});
+
 describe("OpenAI tool adapter", () => {
   const messages: ChatMessage[] = [
     history[0],

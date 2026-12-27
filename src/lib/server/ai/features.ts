@@ -122,8 +122,11 @@ export function resolveFeatureRoute(feature: AiFeature): AiFeatureRoute {
 }
 
 /** Claude and OpenAI think before answering, and thinking tokens count against the output limit. */
-export function reasoningTokenBudget(route: AiFeatureRoute): number {
-  return route.maxOutputTokens * 2;
+export function reasoningTokenBudget(
+  route: AiFeatureRoute,
+  maxOutputTokens: number = route.maxOutputTokens,
+): number {
+  return maxOutputTokens * 2;
 }
 
 /** Model of a provider's step in the chain, or `""` when the route skips it. */

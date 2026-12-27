@@ -13,6 +13,8 @@ export type ChatPart =
       id: string;
       name: string;
       args: Record<string, unknown>;
+      /** The model sent arguments that were not a JSON object; `args` is `{}` and the tool must not run. */
+      argsInvalid?: boolean;
     }
   | {
       type: "tool_result";
@@ -79,6 +81,7 @@ export interface ToolCall {
   id: string;
   name: string;
   args: Record<string, unknown>;
+  argsInvalid?: boolean;
 }
 
 export interface ToolUsage {
@@ -112,19 +115,27 @@ export function textOf(parts: ChatPart[]): string {
 export function callsOf(parts: ChatPart[]): ToolCall[] {
   return parts.flatMap((part) =>
     part.type === "tool_call"
-      ? [{ id: part.id, name: part.name, args: part.args }]
+      ? [
+          {
+            id: part.id,
+            name: part.name,
+            args: part.args,
+            ...(part.argsInvalid ? { argsInvalid: true } : {}),
+          },
+        ]
       : [],
   );
 }
 
-export function parseArguments(raw: string): Record<string, unknown> {
+/** The arguments object, or `null` when the text is not a JSON object (cut off, broken or an array). */
+export function parseArguments(raw: string): Record<string, unknown> | null {
   if (!raw.trim()) return {};
   try {
     const value: unknown = JSON.parse(raw);
     return value && typeof value === "object" && !Array.isArray(value)
       ? (value as Record<string, unknown>)
-      : {};
+      : null;
   } catch {
-    return {};
+    return null;
   }
 }

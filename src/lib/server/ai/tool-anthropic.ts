@@ -3,7 +3,8 @@
  * provider-neutral shape in `tool-messages.ts`. HTTP, hosts, retries and
  * failover stay in `transport.ts`.
  */
-import { AttemptError, toNumber } from "./attempt-error";
+import { AttemptError, toNumber, type FailureKind } from "./attempt-error";
+import { reasoningTokenBudget } from "./features";
 import type { HttpCall } from "./transport";
 import {
   callsOf,
@@ -50,7 +51,12 @@ function userBlocks(parts: ChatPart[]): Block[] {
 
 function assistantBlocks(message: ChatMessage): Block[] {
   if (message.native?.provider === "anthropic") {
-    return message.native.data;
+    return message.native.data.filter(
+      (block) =>
+        block.type !== "text" ||
+        typeof block.text !== "string" ||
+        block.text.trim(),
+    );
   }
   return message.parts.flatMap((part): Block[] => {
     if (part.type === "text" && part.text.trim()) {
@@ -95,8 +101,7 @@ export function anthropicToolCall(
     headers: { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION },
     body: JSON.stringify({
       model,
-      max_tokens:
-        (request.maxOutputTokens ?? request.route.maxOutputTokens) * 2,
+      max_tokens: reasoningTokenBudget(request.route, request.maxOutputTokens),
       system: request.system,
       messages: toAnthropicMessages(request.messages),
       ...(tools.length > 0
@@ -129,6 +134,7 @@ function turnFrom(
   blocks: Block[],
   usage: ToolTurn["usage"],
   finishReason: string | null,
+  invalidInputs: ReadonlySet<string> = new Set(),
 ): ToolTurn {
   const parts: ChatPart[] = blocks.flatMap((block): ChatPart[] => {
     if (
@@ -145,6 +151,9 @@ function turnFrom(
           id: String(block.id ?? ""),
           name: block.name,
           args: (block.input ?? {}) as Record<string, unknown>,
+          ...(invalidInputs.has(String(block.id ?? ""))
+            ? { argsInvalid: true }
+            : {}),
         },
       ];
     }
@@ -177,10 +186,26 @@ export function parseAnthropicToolReply(body: unknown): ToolTurn {
   );
 }
 
+function streamErrorKind(type: unknown): FailureKind {
+  switch (type) {
+    case "overloaded_error":
+    case "api_error":
+      return "server";
+    case "rate_limit_error":
+      return "rate_limited";
+    case "authentication_error":
+    case "permission_error":
+      return "auth";
+    default:
+      return "bad_request";
+  }
+}
+
 /** Rebuilds the reply from `content_block_*` events, keeping thinking blocks verbatim. */
 export function anthropicToolStream(): ToolStreamReader {
   const blocks: Block[] = [];
   const partialJson = new Map<number, string>();
+  const invalidInputs = new Set<string>();
   let usage = { inputTokens: 0, outputTokens: 0 };
   let finishReason: string | null = null;
 
@@ -245,12 +270,7 @@ export function anthropicToolStream(): ToolStreamReader {
           return null;
         }
         case "error":
-          throw new AttemptError(
-            typed.error?.type === "overloaded_error" ||
-              typed.error?.type === "api_error"
-              ? "server"
-              : "bad_request",
-          );
+          throw new AttemptError(streamErrorKind(typed.error?.type));
         default:
           return null;
       }
@@ -258,9 +278,17 @@ export function anthropicToolStream(): ToolStreamReader {
     finish() {
       for (const [index, json] of partialJson) {
         const block = blocks[index];
-        if (block?.type === "tool_use") block.input = parseArguments(json);
+        if (block?.type !== "tool_use") continue;
+        const input = parseArguments(json);
+        block.input = input ?? {};
+        if (input === null) invalidInputs.add(String(block.id ?? ""));
       }
-      return turnFrom(blocks.filter(Boolean), usage, finishReason);
+      return turnFrom(
+        blocks.filter(Boolean),
+        usage,
+        finishReason,
+        invalidInputs,
+      );
     },
   };
 }
