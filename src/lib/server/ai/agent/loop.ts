@@ -239,6 +239,13 @@ export async function runAssistantLoop(
         const toolStartedAt = Date.now();
         const factStart = options.ctx.facts.all().length;
         try {
+          if (call.argsInvalid) {
+            throw new ToolError(
+              "bad_args",
+              "The tool arguments were not valid JSON",
+              "Send the arguments again as one valid JSON object.",
+            );
+          }
           const definition = options.registry.get(call.name);
           if (definition) {
             step.label = definition.label(call.args as never, options.ctx);

@@ -304,6 +304,52 @@ describe("runAssistantLoop", () => {
     });
   });
 
+  it("does not run a tool whose arguments were not valid JSON", async () => {
+    const run = vi.fn(async () => ({ notes: ["demo"] }));
+    const guarded = new ToolRegistry([
+      defineTool({
+        name: "demo",
+        description: "demo",
+        capability: "read",
+        args: z.object({}).strict(),
+        label: () => "Demo step",
+        run,
+      }) as never,
+    ]);
+    let captured: unknown[] = [];
+    const broken: ChatPart = {
+      type: "tool_call",
+      id: "toolu_bad",
+      name: "demo",
+      args: {},
+      argsInvalid: true,
+    };
+    vi.mocked(callModelWithTools)
+      .mockResolvedValueOnce(result([broken]))
+      .mockImplementationOnce(async (request) => {
+        captured = structuredClone(request.messages);
+        return result([say("Done.")]);
+      });
+
+    await runAssistantLoop({
+      ctx: ctx(),
+      registry: guarded,
+      system: "system",
+      history: [],
+      message: "question",
+      maxRounds: 3,
+      maxToolsPerRound: 2,
+      tokenCeiling: 60_000,
+      deadlineAt: Date.now() + 30_000,
+    });
+
+    expect(run).not.toHaveBeenCalled();
+    expect(toolResult(captured)).toMatchObject({
+      id: "toolu_bad",
+      response: { error: "bad_args" },
+    });
+  });
+
   it("adds the tokens and cost of an unusable reply to the totals", async () => {
     vi.mocked(callModelWithTools).mockImplementationOnce(async (request) => {
       request.onWastedUsage?.("anthropic", {
