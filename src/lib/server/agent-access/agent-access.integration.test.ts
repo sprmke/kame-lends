@@ -240,6 +240,20 @@ describe("agent token sign-in", () => {
     });
   });
 
+  it("limits receipt uploads per token to 10 a minute", async () => {
+    const { token } = await insertToken(mine.ownerId);
+    const statuses: number[] = [];
+    for (let index = 0; index < 11; index += 1) {
+      statuses.push(
+        (await call("POST", "/api/storage/upload", { token })).status,
+      );
+    }
+    expect(statuses.slice(0, 10)).not.toContain(429);
+    expect(statuses[10]).toBe(429);
+    const other = await call("GET", "/api/agent/manifest", { token });
+    expect(other.status).toBe(200);
+  });
+
   it("limits requests per token", async () => {
     const { token } = await insertToken(mine.ownerId);
     const statuses: number[] = [];
@@ -580,6 +594,59 @@ describe("agent operations stay on the user's own data", () => {
     expect((await saved()).map((row) => row.interestPeriodId)).toEqual([
       mine.keepPeriodId,
     ]);
+  });
+
+  it("accepts a split on another share of the same investor, not another investor's", async () => {
+    // As the app proposes it when an investor's first share has no periods.
+    const [secondShare] = await db
+      .insert(loanInvestors)
+      .values({
+        loanId: mine.loanId,
+        investorId: mine.keepInvestorId,
+        amount: "1000",
+        interestRate: "0",
+        sentDate: new Date("2026-02-01"),
+      })
+      .returning();
+    const [submission] = await db
+      .insert(loanPaymentSubmissions)
+      .values({
+        loanId: mine.loanId,
+        submittedByUserId: theirs.ownerId,
+        amount: "100",
+        paidDate: new Date("2026-03-01"),
+        purpose: "next_due",
+        outstandingAtSubmit: "100",
+      })
+      .returning();
+    const confirm = async (loanInvestorId: number) =>
+      (
+        await call(
+          "POST",
+          `/api/payment-submissions/${submission.id}/confirm`,
+          {
+            token: readWrite.token,
+            body: {
+              version: submission.version,
+              split: [
+                {
+                  loanInvestorId,
+                  interestPeriodId: mine.keepPeriodId,
+                  amount: 100,
+                },
+              ],
+            },
+          },
+        )
+      ).status;
+    try {
+      expect(await confirm(mine.dropAllocationId)).toBe(400);
+      expect(await confirm(secondShare.id)).toBe(200);
+    } finally {
+      await db
+        .delete(loanInvestors)
+        .where(eq(loanInvestors.id, secondShare.id));
+    }
   });
 
   it("refuses contract details, which can point at another user's witness", async () => {

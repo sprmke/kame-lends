@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import { agentTokens, users } from "$lib/server/db/schema";
@@ -129,7 +129,6 @@ export async function findAgentIdentity(
   const [row] = await db
     .select({
       tokenId: agentTokens.id,
-      tokenHash: agentTokens.tokenHash,
       scopes: agentTokens.scopes,
       expiresAt: agentTokens.expiresAt,
       user: {
@@ -150,9 +149,7 @@ export async function findAgentIdentity(
       ),
     )
     .limit(1);
-  if (!row || !timingSafeEqual(Buffer.from(row.tokenHash), Buffer.from(hash))) {
-    return null;
-  }
+  if (!row) return null;
 
   await db
     .update(agentTokens)

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
 import { db } from "$lib/server/db";
 import {
@@ -235,13 +235,23 @@ export async function confirmPaymentSubmission(input: {
           throw new Error("Invalid split row for this loan.");
         }
         if (row.interestPeriodId != null) {
-          const period = await tx.query.interestPeriods.findFirst({
-            where: and(
-              eq(interestPeriods.id, row.interestPeriodId),
-              eq(interestPeriods.loanInvestorId, allocation.id),
-            ),
-            columns: { id: true },
-          });
+          // An investor can have several shares, and the periods sit on one of them.
+          const [period] = await tx
+            .select({ id: interestPeriods.id })
+            .from(interestPeriods)
+            .innerJoin(
+              loanInvestors,
+              eq(loanInvestors.id, interestPeriods.loanInvestorId),
+            )
+            .where(
+              and(
+                eq(interestPeriods.id, row.interestPeriodId),
+                eq(loanInvestors.loanId, existing.loanId),
+                eq(loanInvestors.investorId, allocation.investorId),
+                isNull(loanInvestors.deletedAt),
+              ),
+            )
+            .limit(1);
           if (!period) throw new Error("Invalid split row for this loan.");
         }
         await insertReceivedPaymentRow(tx, {

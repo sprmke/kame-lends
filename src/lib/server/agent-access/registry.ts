@@ -61,6 +61,8 @@ export interface AgentOperation {
   route: string;
   access: "read" | "write";
   risk: "low" | "high";
+  /** A lower limit than the token's own, for calls that store something. */
+  perMinute?: number;
   guards?: AgentGuard[];
   note?: string;
   params?: Record<string, string>;
@@ -386,7 +388,8 @@ export const AGENT_OPERATIONS: readonly AgentOperation[] = [
     route: "/api/storage/upload",
     access: "write",
     risk: "low",
-    note: "Send the raw JPEG, PNG or WebP bytes, at most 2 MB, with that Content-Type. Returns storageRef.",
+    perMinute: 10,
+    note: "Send the raw JPEG, PNG or WebP bytes, at most 2 MB, with that Content-Type. 10 a minute. Returns storageRef.",
   },
 ];
 
