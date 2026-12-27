@@ -29,7 +29,7 @@
 			can write the answer. An image you attach to a question is read like a receipt scan, so it
 			can also reach Groq. Follow-up questions also send the recent messages of that conversation
 			and a short summary of your older questions in it. A conversation is deleted about 90
-			days after its last message, when the cleanup next runs. A chat you delete disappears at
+			days after its last activity, when the cleanup next runs. A chat you delete disappears at
 			once and is removed about a week later, when the cleanup next runs. Conversations are not shared with other users.
 		</p>
 	</section>
