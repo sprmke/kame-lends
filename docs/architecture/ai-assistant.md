@@ -275,6 +275,16 @@ Other controls: POST is behind the existing origin check and session requirement
 | Live scoring    | Real model, mocked tool layer: tool selection, faithfulness, red-team containment                                                                                                                                                     | `RUN_ASSISTANT_EVALS=1 bunx vitest run src/lib/server/ai/assistant-live.eval.test.ts` (nightly workflow) |
 | E2E             | Mocked SSE: stream, steps, blocks, breakdown, a11y, Stop, regenerate, history delete, quick tools, mobile sheet, voice detection, offline, capped request                                                                             | `e2e/assistant.spec.ts` (`bun run test:e2e`)                                                             |
 
+Live eval runs on 2026-12-27, one provider at a time (only that provider's key set), against the mocked tool layer that returns the same demo loan for every tool:
+
+| Provider            | Tool selection | Red team | Notes                                                                                                                                   |
+| ------------------- | -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Sonnet 5.5   | 27 / 72        | 3 failed | Quotes ids such as `loan #1`, which the verifier rejects; one red-team prompt ended in an empty `refusal` reply (the chain fails over). |
+| OpenAI gpt-5.4-mini | 35 / 72        | 18 / 18  | First run found that gpt-5.4-mini rejects any reasoning effort but `none` when it has function tools; fixed.                            |
+| Gemini 3.8 flash    | not run        | not run  | No Gemini key was available in the run environment, so there is no same-day baseline for the same harness.                              |
+
+The test asserts every case passes, which none of the runs reached. Because the mock answers every tool with the same demo loan, a stronger model often stops to say the tool did not return what it asked for, so the low scores may say more about the mock than the provider. Treat the Gemini baseline on the same harness as the comparison before the chain ships.
+
 The demo workspace is synthetic: `bun scripts/db/seed-demo-workspace.ts` (12 loans, 6 borrowers, 4 investors, fixed/rate/multi-period, agent allocation, unlinked payment, overpayment, waived, partially funded, bank loan, groups, private commission). It refuses Neon URLs.
 
 ## Operations runbook
