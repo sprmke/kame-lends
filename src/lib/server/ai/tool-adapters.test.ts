@@ -7,6 +7,7 @@ import {
   anthropicToolCall,
   anthropicToolStream,
   parseAnthropicToolReply,
+  toAnthropicMessages,
 } from "./tool-anthropic";
 import type {
   ChatMessage,
@@ -259,6 +260,33 @@ describe("Claude tool adapter", () => {
       thinking: "Hmm.",
       signature: "sig-1",
     });
+  });
+
+  it("treats a whitespace-only text block as empty so the chain can move on", () => {
+    expect(() =>
+      parseAnthropicToolReply({
+        content: [thinking, { type: "text", text: "  \n" }],
+        usage: { input_tokens: 9, output_tokens: 4 },
+      }),
+    ).toThrowError(expect.objectContaining({ kind: "empty" }));
+  });
+
+  it("drops a user message that is only whitespace instead of sending empty content", () => {
+    expect(
+      toAnthropicMessages([
+        { role: "user", parts: [{ type: "text", text: "  " }] },
+        { role: "user", parts: [{ type: "text", text: "hi" }] },
+      ]),
+    ).toEqual([{ role: "user", content: [{ type: "text", text: "hi" }] }]);
+  });
+
+  it("does not retry a mid-stream request error", () => {
+    expect(() =>
+      anthropicToolStream().push({
+        type: "error",
+        error: { type: "invalid_request_error" },
+      }),
+    ).toThrowError(expect.objectContaining({ kind: "bad_request" }));
   });
 
   it("fails an overloaded stream so the chain can move on", () => {
