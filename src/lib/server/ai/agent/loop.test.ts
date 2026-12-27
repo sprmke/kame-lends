@@ -361,4 +361,37 @@ describe("runAssistantLoop", () => {
     expect(loop.provider).toBe("openai");
     expect(loop.fallbackUsed).toBe(true);
   });
+
+  it("keeps later rounds on the provider that answered after a failover", async () => {
+    vi.mocked(callModelWithTools)
+      .mockResolvedValueOnce({
+        ...result([call("demo")]),
+        provider: "openai",
+        model: "gpt-5.4-mini",
+        fallbackUsed: true,
+      })
+      .mockResolvedValueOnce({
+        ...result([say("Done.")]),
+        provider: "openai",
+        model: "gpt-5.4-mini",
+        fallbackUsed: true,
+      });
+
+    await runAssistantLoop({
+      ctx: ctx(),
+      registry,
+      system: "system",
+      history: [],
+      message: "question",
+      maxRounds: 3,
+      maxToolsPerRound: 2,
+      tokenCeiling: 5_000_000,
+      deadlineAt: Date.now() + 30_000,
+    });
+
+    const sent = vi
+      .mocked(callModelWithTools)
+      .mock.calls.map(([request]) => request.preferProvider);
+    expect(sent.slice(-2)).toEqual([undefined, "openai"]);
+  });
 });

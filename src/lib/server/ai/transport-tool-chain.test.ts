@@ -219,6 +219,28 @@ describe("assistant provider chain", () => {
     ]);
   });
 
+  it("starts at the preferred provider and still falls back to the rest", async () => {
+    const { fetchMock, deps } = setup();
+    fetchMock.mockImplementation(async (url: string) =>
+      new URL(url).host === "api.openai.com" ? failure(500) : claudeCall(),
+    );
+
+    const result = await callModelWithTools(
+      request({ preferProvider: "openai" }),
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      provider: "anthropic",
+      fallbackUsed: false,
+    });
+    expect(
+      fetchMock.mock.calls
+        .map(hostOf)
+        .filter((h, i, all) => all.indexOf(h) === i),
+    ).toEqual(["api.openai.com", "api.anthropic.com"]);
+  });
+
   it("skips a Claude that ran out of credits until its window passes", async () => {
     const { fetchMock, deps, now } = setup();
     fetchMock.mockImplementation(async (url: string) =>

@@ -146,6 +146,7 @@ export async function runAssistantLoop(
   let rounds = 0;
   let costUsd = 0;
   let fallbackUsed = false;
+  let preferProvider: AiProvider | undefined;
 
   for (let round = 1; round <= options.maxRounds; round += 1) {
     if (options.signal?.aborted) {
@@ -171,6 +172,7 @@ export async function runAssistantLoop(
         tools: options.registry.declarations(),
         deadlineMs: Math.max(1_000, options.deadlineAt - Date.now()),
         signal: options.signal,
+        preferProvider,
         onWastedUsage: (wastedProvider, wasted) => {
           tokensIn += wasted.inputTokens;
           tokensOut += wasted.outputTokens;
@@ -188,6 +190,7 @@ export async function runAssistantLoop(
     finishReason = result.finishReason;
     costUsd += estimateCostUsd(route, result.provider, result.usage);
     fallbackUsed ||= result.fallbackUsed;
+    if (result.fallbackUsed) preferProvider = result.provider;
     tokensIn += result.usage.inputTokens;
     tokensOut += result.usage.outputTokens;
     modelMs.push(result.latencyMs);

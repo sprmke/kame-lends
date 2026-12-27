@@ -595,6 +595,12 @@ export async function callModel(
 export interface ToolTransportRequest extends ToolRequest {
   deadlineMs?: number;
   signal?: AbortSignal;
+  /**
+   * Try this provider first. The loop sets it after a failover so the next
+   * rounds of the turn stay on the provider that answered, instead of waiting
+   * on the failing one again and handing it another provider's tool calls.
+   */
+  preferProvider?: AiProvider;
   /** An attempt that was billed but gave an unusable reply, so the caller can meter it. */
   onWastedUsage?: (provider: AiProvider, usage: TransportUsage) => void;
 }
@@ -822,7 +828,13 @@ async function runToolChain(
   const open = configured.filter(
     (plan) => (breakerOpenUntil.get(plan.step.provider) ?? 0) <= startedAt,
   );
-  const runnable = open.length > 0 ? open : configured;
+  const usable = open.length > 0 ? open : configured;
+  const preferred = usable.find(
+    (plan) => plan.step.provider === request.preferProvider,
+  );
+  const runnable = preferred
+    ? [preferred, ...usable.filter((plan) => plan !== preferred)]
+    : usable;
   let lastFailure: { error: AttemptError; provider: AiProvider } | null = null;
 
   for (const [index, plan] of runnable.entries()) {
