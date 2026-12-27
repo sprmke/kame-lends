@@ -137,7 +137,7 @@ test("settings agent access drops a token that another tab revoked", async ({
   await expect(revoke).toBeVisible();
   expect((await request.delete(`/api/agent/tokens/${id}`)).ok()).toBeTruthy();
 
-  // Closed while the request runs, and the request fails: the question opens again.
+  // The request fails after the sheet closes: the error shows and the token can be revoked again.
   const sheet = page.locator('[data-slot="sheet-content"]');
   let fail = () => {};
   const closed = new Promise<void>((resolve) => (fail = resolve));
@@ -158,6 +158,39 @@ test("settings agent access drops a token that another tab revoked", async ({
   await expect(sheet).toContainText(name);
   await sheet.getByRole("button", { name: "Revoke" }).click();
   await expect(sheet).toHaveCount(0);
+  await expect(revoke).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add agent token" }),
+  ).toBeFocused();
+});
+
+test("settings agent access keeps the focus when the sheet closes before a revoke ends", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const name = `Agent ${Date.now()}`;
+  const created = await request.post("/api/agent/tokens", {
+    data: { name, scopes: "read", expiresInDays: 30 },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id } = (await created.json()) as { id: string };
+  agentTokenId = id;
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  let finish = () => {};
+  const closed = new Promise<void>((resolve) => (finish = resolve));
+  await page.route(`**/api/agent/tokens/${id}`, async (route) => {
+    await closed;
+    await route.continue();
+  });
+  const revoke = page.getByRole("button", { name: `Revoke ${name}` });
+  await revoke.click();
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  await sheet.getByRole("button", { name: "Revoke" }).click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  finish();
   await expect(revoke).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Add agent token" }),

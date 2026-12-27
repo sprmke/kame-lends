@@ -125,6 +125,9 @@
 			if (revokeTarget?.id === id) {
 				isRevoked = true;
 				revokeTarget = null;
+			} else if (!revokeTarget) {
+				await tick();
+				if (document.activeElement === document.body) addButton?.focus();
 			}
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : 'Revoke failed');
