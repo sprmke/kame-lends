@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { desc, eq } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import { loans } from "$lib/server/db/schema";
@@ -13,9 +13,20 @@ import {
   buildSavedPartySignaturesFromLoan,
   type SigningInvitationRecord,
 } from "$lib/loan-signing";
+import { getObjectAsDataUrl, isR2Configured } from "$lib/server/storage/r2";
 import { renderLoanContractPdfBuffer } from "./render";
 import type { LoanContractData } from "$lib/loan-contract-data";
 import type { LoanWithInvestors } from "$lib/types";
+
+vi.mock("$lib/server/storage/r2", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("$lib/server/storage/r2")>();
+  return {
+    ...actual,
+    isR2Configured: vi.fn(actual.isR2Configured),
+    getObjectAsDataUrl: vi.fn(actual.getObjectAsDataUrl),
+  };
+});
 
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -66,6 +77,11 @@ function fixtureContractData(
 }
 
 describe("loan contract PDF", () => {
+  afterEach(() => {
+    vi.mocked(isR2Configured).mockReset();
+    vi.mocked(getObjectAsDataUrl).mockReset();
+  });
+
   it("renders a contract with no identity images", async () => {
     const data = fixtureContractData();
     const customization = buildDefaultContractCustomizationFromLoan(data);
@@ -100,16 +116,26 @@ describe("loan contract PDF", () => {
   });
 
   it("renders when party signatures are storage refs", async () => {
-    const data = fixtureContractData({
+    vi.mocked(isR2Configured).mockReturnValue(true);
+    vi.mocked(getObjectAsDataUrl).mockResolvedValue(TINY_PNG);
+    const plain = fixtureContractData();
+    const withRef = fixtureContractData({
       borrowerESignatureUrl: "storage:uploads/user/signature.png",
     });
-    const customization = buildDefaultContractCustomizationFromLoan(data);
+    const plainBuffer = await renderLoanContractPdfBuffer(
+      dummyLoan,
+      buildDefaultContractCustomizationFromLoan(plain),
+      plain,
+    );
     const buffer = await renderLoanContractPdfBuffer(
       dummyLoan,
-      customization,
-      data,
+      buildDefaultContractCustomizationFromLoan(withRef),
+      withRef,
     );
-    expect(buffer.byteLength).toBeGreaterThan(1000);
+    expect(getObjectAsDataUrl).toHaveBeenCalledWith(
+      "uploads/user/signature.png",
+    );
+    expect(buffer.byteLength).toBeGreaterThan(plainBuffer.byteLength);
   });
 
   it("retries without images when a JPEG data URL is unreadable", async () => {
