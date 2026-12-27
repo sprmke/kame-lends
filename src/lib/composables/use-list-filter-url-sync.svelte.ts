@@ -11,7 +11,6 @@ import {
   writeRememberedListFilters,
   type ListFilterValues,
 } from "$lib/list-filter-persistence";
-import type { Page } from "@sveltejs/kit";
 
 type Options = {
   /** Stable id for localStorage (usually pathname or pathname + tab). */
@@ -20,7 +19,10 @@ type Options = {
   keys: readonly string[];
 };
 
-export function createListFilterUrlSync(getPage: () => Page, options: Options) {
+export function createListFilterUrlSync(
+  getPage: () => { url: URL; state: App.PageState },
+  options: Options,
+) {
   const { keys } = options;
   const resolveScope = () =>
     typeof options.scope === "function" ? options.scope() : options.scope;

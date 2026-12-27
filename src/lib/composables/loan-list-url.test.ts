@@ -1,4 +1,3 @@
-import type { Page } from "@sveltejs/kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createListFilterUrlSync } from "./use-list-filter-url-sync.svelte";
 import { createLoanListDateRange } from "./use-loan-list-date-range.svelte";
@@ -18,7 +17,7 @@ const NOVEMBER = "from=2026-11-01&to=2026-11-30";
 /** Like SvelteKit, `page.url` stays on the navigated URL after replaceState. */
 function openList(path: string) {
   addressBar = new URL(path, ORIGIN);
-  const page = { url: new URL(path, ORIGIN), state: {} } as unknown as Page;
+  const page = { url: new URL(path, ORIGIN), state: {} };
   return {
     range: createLoanListDateRange(() => page),
     filters: createListFilterUrlSync(() => page, {

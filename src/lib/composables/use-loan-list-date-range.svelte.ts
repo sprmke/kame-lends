@@ -17,7 +17,6 @@ import {
   type DatePreset,
   type DateRange,
 } from "$lib/date/navigation";
-import type { Page } from "@sveltejs/kit";
 
 type Options = {
   enabled?: boolean;
@@ -33,7 +32,7 @@ function resolveOptions(input: OptionsInput): Options {
 }
 
 export function createLoanListDateRange(
-  getPage: () => Page,
+  getPage: () => { url: URL; state: App.PageState },
   optionsInput: OptionsInput = {},
 ) {
   const getOptions = () => resolveOptions(optionsInput);
