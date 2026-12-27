@@ -75,7 +75,7 @@ Per-path request rate limiting (`src/lib/server/rate-limit.ts`, 30/min/user) als
 ## Cost and privacy
 
 - Receipt extraction chain (prices per 1M tokens in / out, checked 2026-12-20): `claude-sonnet-5-5` ($2 / $10), `gpt-5.5` ($5 / $30), `gemini-3.5-flash-lite` ($0.30 / $2.50), Llama 4 Scout on Groq ($0.11 / $0.34). A compressed receipt (≤1600px) is roughly 1–2k input tokens, so about **$0.01 per scan on Claude** and $0.001 on Gemini. Re-uploading the same image is a cache hit (no cost).
-- Claude and OpenAI are reasoning models: Claude runs with `effort: low` and no custom temperature, OpenAI with `reasoning_effort: low` and `max_completion_tokens`; both get twice the route's output budget for thinking tokens.
+- Claude and OpenAI are reasoning models: Claude runs with `effort: low` and no custom temperature, OpenAI with `reasoning_effort: low` (`none` when it has function tools, which gpt-5.4-mini requires) and `max_completion_tokens`; both get twice the route's output budget for thinking tokens.
 - Claude and OpenAI API data is not used for training by default, which suits receipts better than the Gemini free tier.
 - Assistant: Claude Sonnet 5.5, then `gpt-5.4-mini`, then `gemini-3.8-flash` (thinking level `medium`), 6 rounds max. A turn is typically 2–3 rounds: roughly **one cent** on Gemini, **3–5 cents** on Claude (estimate, no prompt caching sent yet). Caps stop runaway use.
 - `ai_usage_events` stores tokens, estimated USD, latency, provider, model, prompt id/version, status, error code, fallback, cache hit. No prompt or reply text, no names.

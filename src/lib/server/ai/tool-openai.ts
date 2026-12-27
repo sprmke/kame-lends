@@ -77,8 +77,9 @@ export function toOpenAiMessages(
 
 /**
  * GPT-5 models take `max_completion_tokens`, ignore a custom `temperature` and
- * spend completion tokens on thinking, so effort stays low (never `minimal`,
- * which GPT-5.4 rejects) and the budget has headroom.
+ * spend completion tokens on thinking, so effort stays low and the budget has
+ * headroom. Never `minimal`, which GPT-5.4 rejects, and with function tools
+ * gpt-5.4-mini rejects every effort except `none` in Chat Completions.
  */
 export function openAiToolCall(
   url: string,
@@ -97,7 +98,7 @@ export function openAiToolCall(
         request.route,
         request.maxOutputTokens,
       ),
-      reasoning_effort: "low",
+      reasoning_effort: tools.length > 0 ? "none" : "low",
       messages: toOpenAiMessages(request.system, request.messages),
       ...(tools.length > 0
         ? {
