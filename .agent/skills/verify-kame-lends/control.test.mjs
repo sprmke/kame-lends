@@ -41,6 +41,9 @@ describe("verify-kame-lends control parseArgs", () => {
     [["screenshot", "--width", "1024"], /375, 768 or 1280/],
     [["screenshot", "--width"], /375, 768 or 1280/],
     [["screenshot", "notes.md"], /\.png/],
+    [["toString"], /unknown command/],
+    [["login", "toString"], /not a local test user/],
+    [["screenshot", "--toString=x"], /does not take --toString/],
   ])("rejects %j", (argv, error) => {
     expect(() => parseArgs(argv)).toThrow(error);
   });

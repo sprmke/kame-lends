@@ -71,7 +71,7 @@ export function parseArgs(argv) {
   if (!command || ["--help", "-h", "help"].includes(command)) {
     return { command: "help", args: [], flags: {} };
   }
-  if (!ARITY[command]) fail(`unknown command "${command}"`);
+  if (!Object.hasOwn(ARITY, command)) fail(`unknown command "${command}"`);
   const args = [];
   const flags = {};
   for (let i = 0; i < rest.length; i++) {
@@ -80,7 +80,7 @@ export function parseArgs(argv) {
       continue;
     }
     const [key, inline] = rest[i].slice(2).split(/=(.*)/s);
-    if (command !== "screenshot" || !FLAGS[key]) {
+    if (command !== "screenshot" || !Object.hasOwn(FLAGS, key)) {
       fail(`${command} does not take --${key}`);
     }
     flags[key] = FLAGS[key] === "boolean" ? true : (inline ?? rest[++i]);
@@ -93,12 +93,13 @@ export function parseArgs(argv) {
   if (command === "open" && !/^\/(?!\/)/.test(args[0])) {
     fail(`open takes a path on this origin like /loans, got "${args[0]}"`);
   }
-  if (command === "login" && !TEST_USERS[args[0]]) {
+  if (command === "login" && !Object.hasOwn(TEST_USERS, args[0])) {
     fail(`"${args[0]}" is not a local test user`, "use: login e2e");
   }
   if ("width" in flags) {
     flags.width = Number(flags.width);
-    if (!WIDTHS[flags.width]) fail("--width must be 375, 768 or 1280");
+    if (!Object.hasOwn(WIDTHS, flags.width))
+      fail("--width must be 375, 768 or 1280");
   }
   if (args[0] && command === "screenshot" && !args[0].endsWith(".png")) {
     fail(`screenshot file must end in .png, got "${args[0]}"`);
@@ -358,6 +359,12 @@ async function connect() {
   const state = readState();
   if (!state?.origin) fail("nothing running for this worktree", "run up");
   const { chromium } = await import("@playwright/test");
+  if (owned(state.browser) && !state.browser.cdpPort) {
+    fail(
+      "headless Chrome from an earlier command never became ready",
+      "run down, then try again",
+    );
+  }
   if (!owned(state.browser)) {
     const portFile = path.join(PROFILE, "DevToolsActivePort");
     fs.rmSync(portFile, { force: true });
@@ -370,6 +377,10 @@ async function connect() {
       { detached: true, stdio: "ignore" },
     );
     child.unref();
+    if (child.pid) {
+      state.browser = track(child.pid);
+      writeState(state);
+    }
     let spawnError;
     child.once("error", (error) => (spawnError = error));
     const cdpPort = await waitFor(() => {
@@ -385,7 +396,7 @@ async function connect() {
     }, 20_000);
     if (!cdpPort)
       fail("headless Chrome did not start", "run down, then try again");
-    state.browser = { ...track(child.pid), cdpPort };
+    state.browser.cdpPort = cdpPort;
     writeState(state);
   }
   const browser = await chromium.connectOverCDP(
