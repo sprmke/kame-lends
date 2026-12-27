@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ListEmptyState from '$lib/components/common/ListEmptyState.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Select from '$lib/components/ui/select';
@@ -13,7 +14,7 @@
 	} from '$lib/agent-access';
 	import { formatDate } from '$lib/format';
 	import { toast } from '$lib/toast';
-	import { Check, Copy, Plus } from 'lucide-svelte';
+	import { Check, Copy, KeyRound, Plus } from 'lucide-svelte';
 	import { tick } from 'svelte';
 
 	const SCOPE_LABELS: Record<AgentScopes, string> = {
@@ -33,21 +34,25 @@
 	let newToken = $state<string | null>(null);
 	let isCopied = $state(false);
 	let addButton = $state<HTMLElement | null>(null);
+	let nameInput = $state<HTMLInputElement | null>(null);
 	let newTokenPanel = $state<HTMLElement | null>(null);
 	let revokeTarget = $state<AgentTokenSummary | null>(null);
 	let isRevoking = $state(false);
+	let isRevoked = false;
 
 	// The form that had the focus is gone, so say and show where the token is.
 	$effect(() => {
 		if (newToken) newTokenPanel?.focus();
 	});
 
-	function openForm() {
+	async function openForm() {
 		name = '';
 		scopes = 'read';
 		expiresInDays = AGENT_TOKEN_DEFAULT_DAYS;
 		newToken = null;
 		isFormOpen = true;
+		await tick();
+		nameInput?.focus();
 	}
 
 	async function closePanel() {
@@ -65,7 +70,7 @@
 	async function send(url: string, init: RequestInit, alsoFine?: number) {
 		const response = await fetch(url, init);
 		const body = await response.json().catch(() => ({}));
-		if (!response.ok && response.status !== alsoFine) throw new Error(body.error || 'Something went wrong');
+		if (!response.ok && response.status !== alsoFine) throw new Error(body?.error || 'Something went wrong');
 		return body;
 	}
 
@@ -109,6 +114,7 @@
 			await send(`/api/agent/tokens/${id}`, { method: 'DELETE' }, 404);
 			tokens = tokens.filter((token) => token.id !== id);
 			toast.success('Token revoked');
+			isRevoked = true;
 			revokeTarget = null;
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : 'Revoke failed');
@@ -147,6 +153,9 @@
 				tabindex="-1"
 			>
 				<p id="agent-token-created" class="text-sm font-medium">Copy your token now. You won't see it again.</p>
+				<p class="text-muted-foreground text-sm">
+					Anyone who has it can open your loans. Keep it private, like a password.
+				</p>
 				<code class="bg-muted block rounded-lg p-3 text-sm break-all">{newToken}</code>
 				<div class="flex flex-col gap-2 sm:flex-row">
 					<Button type="button" size="sm" class="min-h-11 w-full sm:w-auto" onclick={copyToken}>
@@ -180,6 +189,7 @@
 					<Label for="agent-token-name">Name</Label>
 					<Input
 						id="agent-token-name"
+						bind:ref={nameInput}
 						bind:value={name}
 						class="h-11"
 						maxlength={60}
@@ -270,7 +280,7 @@
 				{/each}
 			</ul>
 		{:else if !isFormOpen}
-			<p class="text-muted-foreground text-sm">No tokens</p>
+			<ListEmptyState message="No tokens yet." icon={KeyRound} />
 		{/if}
 	</Card.Content>
 </Card.Root>
@@ -281,7 +291,15 @@
 		if (!open && !isRevoking) revokeTarget = null;
 	}}
 >
-	<AlertDialog.Content>
+	<AlertDialog.Content
+		onCloseAutoFocus={(event) => {
+			// After a revoke, the button that opened this is gone.
+			if (!isRevoked) return;
+			event.preventDefault();
+			isRevoked = false;
+			addButton?.focus();
+		}}
+	>
 		<AlertDialog.Header>
 			<AlertDialog.Title>Revoke token</AlertDialog.Title>
 			<AlertDialog.Description>

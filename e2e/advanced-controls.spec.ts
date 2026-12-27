@@ -42,6 +42,7 @@ test("settings agent access creates a token, shows it once and revokes it", asyn
     .getByRole("button", { name: "Add" });
 
   await add.click();
+  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(add).toBeFocused();
 
@@ -50,6 +51,7 @@ test("settings agent access creates a token, shows it once and revokes it", asyn
   await page.getByRole("button", { name: "Create", exact: true }).click();
   const panel = page.getByRole("group", { name: /Copy your token now/ });
   await expect(panel).toBeFocused();
+  await expect(panel).toContainText("Keep it private");
   await panel.getByRole("button", { name: "Copy" }).click();
   const token = await page.evaluate(() => navigator.clipboard.readText());
   expect(token).toMatch(/^kame_agt_[\w-]{43}$/);
@@ -73,6 +75,7 @@ test("settings agent access creates a token, shows it once and revokes it", asyn
     .getByRole("button", { name: "Revoke" })
     .click();
   await expect(page.getByText(name)).toHaveCount(0);
+  await expect(add).toBeFocused();
   expect((await manifest()).status()).toBe(401);
 });
 
