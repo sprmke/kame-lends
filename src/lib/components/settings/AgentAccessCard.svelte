@@ -24,7 +24,7 @@
 	const SCOPE_REACH: Record<AgentScopes, string> = {
 		read: 'read your loans, payments, loan requests, contacts, groups and bank loans',
 		'read write':
-			'read, add, change and delete your loans, payments and bank loans, answer loan requests, and read your contacts and groups'
+			'read, add, change and delete your loans, payments and bank loans, answer loan requests, confirm or reject payments borrowers send, and read your contacts and groups'
 	};
 	const EXPIRY_DAYS = [30, 90, AGENT_TOKEN_DEFAULT_DAYS, AGENT_TOKEN_MAX_DAYS];
 
@@ -42,6 +42,8 @@
 	let nameInput = $state<HTMLInputElement | null>(null);
 	let newTokenPanel = $state<HTMLElement | null>(null);
 	let revokeTarget = $state<AgentTokenSummary | null>(null);
+	// Kept while the question closes, so its words do not change.
+	let isRemoval = $state(false);
 	let isRevoking = $state(false);
 	let isRevoked = false;
 
@@ -67,9 +69,17 @@
 		addButton?.focus();
 	}
 
+	function isExpired(token: AgentTokenSummary) {
+		return new Date(token.expiresAt).getTime() <= Date.now();
+	}
+
 	function expiryLabel(token: AgentTokenSummary) {
-		const verb = new Date(token.expiresAt).getTime() <= Date.now() ? 'Expired' : 'Expires';
-		return `${verb} ${formatDate(token.expiresAt)}`;
+		return `${isExpired(token) ? 'Expired' : 'Expires'} ${formatDate(token.expiresAt)}`;
+	}
+
+	function askRevoke(token: AgentTokenSummary) {
+		isRemoval = isExpired(token);
+		revokeTarget = token;
 	}
 
 	async function send(url: string, init: RequestInit, alsoFine?: number) {
@@ -120,7 +130,7 @@
 			// 404: already revoked, for example in another tab.
 			await send(`/api/agent/tokens/${id}`, { method: 'DELETE' }, 404);
 			tokens = tokens.filter((token) => token.id !== id);
-			toast.success('Token revoked');
+			toast.success(isRemoval ? 'Token removed' : 'Token revoked');
 			// The question may be closed by now, or open for another token.
 			if (revokeTarget?.id === id) {
 				isRevoked = true;
@@ -287,10 +297,10 @@
 							variant="ghost"
 							size="sm"
 							class="min-h-11 shrink-0"
-							aria-label="Revoke {token.name}"
-							onclick={() => (revokeTarget = token)}
+							aria-label="{isExpired(token) ? 'Remove' : 'Revoke'} {token.name}"
+							onclick={() => askRevoke(token)}
 						>
-							Revoke
+							{isExpired(token) ? 'Remove' : 'Revoke'}
 						</Button>
 					</li>
 				{/each}
@@ -312,8 +322,8 @@
 		isRevoked = false;
 		addButton?.focus();
 	}}
-	title="Revoke token"
-	description="It stops working right away."
+	title={isRemoval ? 'Remove token' : 'Revoke token'}
+	description={isRemoval ? 'It already expired. This takes it off the list.' : 'It stops working right away.'}
 	showCloseButton={false}
 	contentClass="sm:max-w-lg"
 >
@@ -333,7 +343,11 @@
 			disabled={isRevoking}
 			onclick={() => void handleRevoke()}
 		>
-			{isRevoking ? 'Revoking...' : 'Revoke'}
+			{#if isRemoval}
+				{isRevoking ? 'Removing...' : 'Remove'}
+			{:else}
+				{isRevoking ? 'Revoking...' : 'Revoke'}
+			{/if}
 		</Button>
 	{/snippet}
 </ResponsiveModal>
