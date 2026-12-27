@@ -4,6 +4,7 @@
  * failover stay in `transport.ts`.
  */
 import { AttemptError, toNumber } from "./attempt-error";
+import { reasoningTokenBudget } from "./features";
 import { chatContent } from "./transport-openai";
 import type { AiPart, HttpCall } from "./transport";
 import {
@@ -92,8 +93,10 @@ export function openAiToolCall(
     headers: { Authorization: `Bearer ${key}` },
     body: JSON.stringify({
       model,
-      max_completion_tokens:
-        (request.maxOutputTokens ?? request.route.maxOutputTokens) * 2,
+      max_completion_tokens: reasoningTokenBudget(
+        request.route,
+        request.maxOutputTokens,
+      ),
       reasoning_effort: "low",
       messages: toOpenAiMessages(request.system, request.messages),
       ...(tools.length > 0
@@ -134,12 +137,18 @@ function turnFrom(
 ): ToolTurn {
   const parts: ChatPart[] = [
     ...(text.trim() ? [{ type: "text" as const, text }] : []),
-    ...calls.map((call) => ({
-      type: "tool_call" as const,
-      id: call.id,
-      name: call.name,
-      args: parseArguments(call.arguments),
-    })),
+    ...calls
+      .filter((call) => call.name)
+      .map((call) => {
+        const args = parseArguments(call.arguments);
+        return {
+          type: "tool_call" as const,
+          id: call.id,
+          name: call.name,
+          args: args ?? {},
+          ...(args === null ? { argsInvalid: true } : {}),
+        };
+      }),
   ];
   if (parts.length === 0) throw new AttemptError("empty", null, null, usage);
   return {
