@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ListEmptyState from '$lib/components/common/ListEmptyState.svelte';
+	import ResponsiveModal from '$lib/components/common/ResponsiveModal.svelte';
 	import * as Card from '$lib/components/ui/card';
-	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Select from '$lib/components/ui/select';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
@@ -295,39 +295,39 @@
 	</Card.Content>
 </Card.Root>
 
-<AlertDialog.Root
+<ResponsiveModal
 	open={revokeTarget !== null}
 	onOpenChange={(open) => {
 		if (!open && !isRevoking) revokeTarget = null;
 	}}
+	onOpenChangeComplete={(open) => {
+		// After a revoke, the button that opened this is gone.
+		if (open || !isRevoked) return;
+		isRevoked = false;
+		addButton?.focus();
+	}}
+	title="Revoke token"
+	description="It stops working right away."
+	showCloseButton={false}
+	contentClass="sm:max-w-lg"
 >
-	<AlertDialog.Content
-		onCloseAutoFocus={(event) => {
-			// After a revoke, the button that opened this is gone.
-			if (!isRevoked) return;
-			event.preventDefault();
-			isRevoked = false;
-			addButton?.focus();
-		}}
-	>
-		<AlertDialog.Header>
-			<AlertDialog.Title>Revoke token</AlertDialog.Title>
-			<AlertDialog.Description>
-				The “{revokeTarget?.name}” token stops working right away.
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel disabled={isRevoking}>Cancel</AlertDialog.Cancel>
-			<AlertDialog.Action
-				class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-				disabled={isRevoking}
-				onclick={(event) => {
-					event.preventDefault();
-					void handleRevoke();
-				}}
-			>
-				{isRevoking ? 'Revoking...' : 'Revoke'}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+	<p class="text-sm font-medium break-words">{revokeTarget?.name}</p>
+	{#snippet footer()}
+		<Button
+			variant="outline"
+			class="min-h-11"
+			disabled={isRevoking}
+			onclick={() => (revokeTarget = null)}
+		>
+			Cancel
+		</Button>
+		<Button
+			variant="destructive"
+			class="min-h-11"
+			disabled={isRevoking}
+			onclick={() => void handleRevoke()}
+		>
+			{isRevoking ? 'Revoking...' : 'Revoke'}
+		</Button>
+	{/snippet}
+</ResponsiveModal>

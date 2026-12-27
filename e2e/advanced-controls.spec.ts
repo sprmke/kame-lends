@@ -111,7 +111,7 @@ test("settings agent access creates a token, shows it once and revokes it", asyn
   await expect(page.locator("body")).not.toContainText(token);
   await page.getByRole("button", { name: `Revoke ${name}` }).click();
   await page
-    .getByRole("alertdialog")
+    .getByRole("dialog", { name: "Revoke token" })
     .getByRole("button", { name: "Revoke" })
     .click();
   await expect(page.getByText(name)).toHaveCount(0);
@@ -123,6 +123,7 @@ test("settings agent access drops a token that another tab revoked", async ({
   page,
   request,
 }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   const name = `Agent ${Date.now()}`;
   const created = await request.post("/api/agent/tokens", {
     data: { name, scopes: "read", expiresInDays: 30 },
@@ -137,10 +138,14 @@ test("settings agent access drops a token that another tab revoked", async ({
   expect((await request.delete(`/api/agent/tokens/${id}`)).ok()).toBeTruthy();
 
   await revoke.click();
-  const dialog = page.getByRole("alertdialog");
-  await dialog.getByRole("button", { name: "Revoke" }).click();
-  await expect(dialog).toHaveCount(0);
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  await expect(sheet).toContainText(name);
+  await sheet.getByRole("button", { name: "Revoke" }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(revoke).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add agent token" }),
+  ).toBeFocused();
 });
 
 test("settings email notification preferences save", async ({
