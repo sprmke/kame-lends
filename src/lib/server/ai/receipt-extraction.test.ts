@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./usage", () => ({
   countRecentCalls: vi.fn(async () => 0),
+  getDailyCostUsd: vi.fn(async () => 0),
   recordAiUsage: vi.fn(async () => {}),
 }));
 vi.mock("./cache", async () => {

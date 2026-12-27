@@ -54,10 +54,24 @@ jobs:
         # @sveltejs/kit 2.x has no patch for GHSA-3r8g-jcqq-3p5j (fixed in 3.1.1 only).
         run: bun audit --audit-level=high --ignore GHSA-vfj7-8cjw-p6xm --ignore GHSA-3r8g-jcqq-3p5j
 
+  ref-gate:
+    name: Ref gate
+    runs-on: ubuntu-latest
+    permissions: {}
+    # Expressions compare strings without case, so `github.ref == 'refs/heads/main'` also passes a branch named
+    # `Main`. This job compares exactly and holds no secrets; the production jobs run only on its yes.
+    outputs:
+      exact: ${{ steps.ref.outputs.exact }}
+    steps:
+      - id: ref
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "exact=true"; else echo "exact=false"; fi >> "$GITHUB_OUTPUT"
+
   migrate:
     name: Migrate
-    needs: quality
+    needs: [quality, ref-gate]
     runs-on: ubuntu-latest
+    if: needs.ref-gate.outputs.exact == 'true'
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -74,8 +88,9 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: migrate
+    needs: [migrate, ref-gate]
     runs-on: ubuntu-latest
+    if: needs.ref-gate.outputs.exact == 'true'
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -120,78 +135,3 @@ jobs:
           headers="$(curl -sIL "${BASE}/signin")"
           echo "$headers" | grep -qi "x-content-type-options: nosniff"
           echo "$headers" | grep -qi "strict-transport-security"
-
-  notify-failure:
-    name: Notify on failure
-    needs: [quality, migrate, deploy]
-    if: failure() && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Open or update CD alert issue
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const results = {
-              quality: '${{ needs.quality.result }}',
-              migrate: '${{ needs.migrate.result }}',
-              deploy: '${{ needs.deploy.result }}'
-            };
-            const failed = Object.entries(results)
-              .filter(([, result]) => result === 'failure')
-              .map(([name]) => name);
-            const actor = context.actor;
-            const title = 'Production CD failed';
-            const body = [
-              `@${actor} production CD failed.`,
-              '',
-              `Workflow [${context.runId}](${runUrl}) failed on \`${context.sha.substring(0, 7)}\`.`,
-              '',
-              '**Failed jobs:** ' + (failed.length ? failed.join(', ') : 'see run'),
-              '',
-              'Production is still the previous successful deploy.',
-              'Check Actions → CD, then run `bun run db:migrate:pending:vercel --yes` if SQL is behind.',
-              '',
-              '_Auto-opened by CD notify-failure._'
-            ].join('\n');
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'cd-failure',
-              per_page: 1
-            });
-            let issueNumber;
-            if (issues.length > 0) {
-              issueNumber = issues[0].number;
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issueNumber,
-                body
-              });
-            } else {
-              const created = await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                body,
-                labels: ['cd-failure']
-              });
-              issueNumber = created.data.number;
-            }
-            try {
-              await github.rest.issues.addAssignees({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issueNumber,
-                assignees: [actor]
-              });
-            } catch (error) {
-              core.warning(`Could not assign ${actor}: ${error.message}`);
-            }
-      - name: Annotate workflow summary
-        run: |
-          echo "::error title=Production CD failed::See https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}. Quality, migrate, or deploy did not finish."
