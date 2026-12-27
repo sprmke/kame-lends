@@ -137,8 +137,24 @@ test("settings agent access drops a token that another tab revoked", async ({
   await expect(revoke).toBeVisible();
   expect((await request.delete(`/api/agent/tokens/${id}`)).ok()).toBeTruthy();
 
-  await revoke.click();
+  // Closed while the request runs, and the request fails: the question opens again.
   const sheet = page.locator('[data-slot="sheet-content"]');
+  let fail = () => {};
+  const closed = new Promise<void>((resolve) => (fail = resolve));
+  const url = `**/api/agent/tokens/${id}`;
+  await page.route(url, async (route) => {
+    await closed;
+    await route.fulfill({ status: 500, json: { error: "Try again" } });
+  });
+  await revoke.click();
+  await sheet.getByRole("button", { name: "Revoke" }).click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  fail();
+  await expect(page.getByText("Try again")).toBeVisible();
+  await page.unroute(url);
+
+  await revoke.click();
   await expect(sheet).toContainText(name);
   await sheet.getByRole("button", { name: "Revoke" }).click();
   await expect(sheet).toHaveCount(0);

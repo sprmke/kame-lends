@@ -121,8 +121,11 @@
 			await send(`/api/agent/tokens/${id}`, { method: 'DELETE' }, 404);
 			tokens = tokens.filter((token) => token.id !== id);
 			toast.success('Token revoked');
-			isRevoked = true;
-			revokeTarget = null;
+			// The question may be closed by now, or open for another token.
+			if (revokeTarget?.id === id) {
+				isRevoked = true;
+				revokeTarget = null;
+			}
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : 'Revoke failed');
 		} finally {
@@ -298,7 +301,7 @@
 <ResponsiveModal
 	open={revokeTarget !== null}
 	onOpenChange={(open) => {
-		if (!open && !isRevoking) revokeTarget = null;
+		if (!open) revokeTarget = null;
 	}}
 	onOpenChangeComplete={(open) => {
 		// After a revoke, the button that opened this is gone.
