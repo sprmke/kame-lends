@@ -1,7 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { owned, parseArgs } from "./control.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { owned, parseArgs, readState } from "./control.mjs";
 
 const CONTROL = fileURLToPath(new URL("./control.mjs", import.meta.url));
 const run = (...argv) =>
@@ -72,5 +75,20 @@ describe("verify-kame-lends control CLI", () => {
     const pid = spawnSync(process.execPath, ["-e", "0"]).pid;
     expect(owned({ pid, start: "" })).toBe(false);
     expect(owned(undefined)).toBe(false);
+  });
+
+  it("names the state file and how to recover when it is corrupt", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-state-"));
+    const file = path.join(dir, "state.json");
+    fs.writeFileSync(file, "{ not json");
+    let error;
+    try {
+      readState(file);
+    } catch (e) {
+      error = e;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    expect(error?.message).toContain(file);
+    expect(error?.hint).toMatch(/delete it/);
   });
 });

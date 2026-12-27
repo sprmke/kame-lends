@@ -119,8 +119,17 @@ function probe(cmd, args) {
   }
 }
 
-const readState = () =>
-  fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE)) : null;
+export function readState(file = STATE_FILE) {
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    fail(
+      `${file} is not valid JSON`,
+      "stop this worktree's dev.sh and headless Chrome yourself, then delete it and run up",
+    );
+  }
+}
 const writeState = (state) =>
   fs.writeFileSync(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 const listenerPid = (port) =>
