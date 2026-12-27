@@ -20,36 +20,25 @@ export async function consumeRateLimit(
 ): Promise<RateLimitDecision> {
   const now = Date.now();
   try {
-    const existing = await db
-      .select({
-        count: rateLimitBuckets.count,
-        windowStart: rateLimitBuckets.windowStart,
-      })
-      .from(rateLimitBuckets)
-      .where(eq(rateLimitBuckets.key, key))
-      .limit(1);
-    const current = existing[0]
-      ? {
-          count: existing[0].count,
-          windowStart: existing[0].windowStart.getTime(),
-        }
-      : null;
-    const next = nextRateLimitState(current, now, limit, windowMs);
-    await db
-      .insert(rateLimitBuckets)
-      .values({
-        key,
-        count: next.count,
-        windowStart: new Date(next.windowStart),
-      })
-      .onConflictDoUpdate({
-        target: rateLimitBuckets.key,
-        set: {
-          count: next.count,
-          windowStart: new Date(next.windowStart),
-        },
-      });
-    return next;
+    return await db.transaction(async (tx) => {
+      // The no-op update locks the row, so requests at the same moment count one by one.
+      const [current] = await tx
+        .insert(rateLimitBuckets)
+        .values({ key, count: 0, windowStart: new Date(now) })
+        .onConflictDoUpdate({ target: rateLimitBuckets.key, set: { key } })
+        .returning();
+      const next = nextRateLimitState(
+        { count: current.count, windowStart: current.windowStart.getTime() },
+        now,
+        limit,
+        windowMs,
+      );
+      await tx
+        .update(rateLimitBuckets)
+        .set({ count: next.count, windowStart: new Date(next.windowStart) })
+        .where(eq(rateLimitBuckets.key, key));
+      return next;
+    });
   } catch (error) {
     console.error("[rate-limit] store unavailable", error);
     if (failOpenOnStoreError()) {
