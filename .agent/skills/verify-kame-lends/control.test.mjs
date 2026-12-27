@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseArgs } from "./control.mjs";
+import { owned, parseArgs } from "./control.mjs";
 
 const CONTROL = fileURLToPath(new URL("./control.mjs", import.meta.url));
 const run = (...argv) =>
@@ -55,7 +55,7 @@ describe("verify-kame-lends control CLI", () => {
     expect(JSON.parse(bad.stdout)).toMatchObject({ ok: false });
   });
 
-  it("delivers a large JSON record through a pipe before exiting", () => {
+  it("delivers a large JSON record through a pipe before exiting (async stdout pipes, as on macOS)", () => {
     const script = `import { exitAfterFlush } from ${JSON.stringify(CONTROL)};
       process.stdout.write("x".repeat(300000));
       exitAfterFlush(0);`;
@@ -66,5 +66,11 @@ describe("verify-kame-lends control CLI", () => {
     );
     expect(child.status).toBe(0);
     expect(child.stdout.length).toBe(300000);
+  });
+
+  it("never owns a process recorded without a start time", () => {
+    const pid = spawnSync(process.execPath, ["-e", "0"]).pid;
+    expect(owned({ pid, start: "" })).toBe(false);
+    expect(owned(undefined)).toBe(false);
   });
 });

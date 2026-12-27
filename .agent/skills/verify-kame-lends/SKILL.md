@@ -14,7 +14,7 @@ exits 1 with `error` and `hint`. From the worktree root: `C=.agent/skills/verify
 `node $C up` runs `./dev.sh` with, for that process only: `DATABASE_URL` set to the local Docker URL
 (`127.0.0.1:5433`), never `.env.local` (an Orca worktree copies it from the main checkout, and it may point at
 hosted Neon); `COMPOSE_PROJECT_NAME=kame-lends`, so all worktrees share one Postgres container (`kame-lends-db-1`),
-reused when running and started when stopped; and `LOCAL_DEV_PORT`, this worktree's sticky port (3201 to 3299).
+reused when running and started when stopped; and `LOCAL_DEV_PORT`, this worktree's sticky port (3200 to 3299).
 `./dev.sh` pushes the schema into an empty database, applies pending migrations, seeds (`scripts/db/seed-e2e.ts`)
 and starts Vite. `up` fails unless the seed ran and `/signin` answers 200 with **Use local test account**. Log:
 `.local/verify/up.log`; state (PIDs with start times, port, width): `.local/verify/state.json`.

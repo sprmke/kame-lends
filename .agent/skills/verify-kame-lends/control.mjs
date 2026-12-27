@@ -138,7 +138,8 @@ const inRoot = (dir) => dir === ROOT || dir?.startsWith(`${ROOT}${path.sep}`);
 const head = () => sh("git", ["rev-parse", "--short=12", "HEAD"]);
 const startOf = (pid) => probe("ps", ["-o", "lstart=", "-p", `${pid}`]);
 const track = (pid) => ({ pid, start: startOf(pid) });
-const owned = (proc) => Boolean(proc?.pid) && startOf(proc.pid) === proc.start;
+export const owned = (proc) =>
+  Boolean(proc?.pid && proc.start) && startOf(proc.pid) === proc.start;
 
 function alive(pid) {
   try {
