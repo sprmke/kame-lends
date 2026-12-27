@@ -48,7 +48,10 @@ function rootCauseMessage(error: unknown): string {
 const resolveSession: Handle = async ({ event, resolve }) => {
   const agent = await signInAgent(event);
   if (agent === "refused") {
-    return json({ error: "Unauthorized" }, { status: 401 });
+    const response = json({ error: "Unauthorized" }, { status: 401 });
+    applySecurityHeaders(response.headers);
+    applyApiCacheHeaders(response.headers);
+    return response;
   }
   if (agent === "ok") return resolve(event);
 

@@ -83,6 +83,7 @@ export const ownsReceivedPayment = ownedById((id, userId) =>
       and(
         eq(receivedPayments.id, id),
         isNull(receivedPayments.deletedAt),
+        isNull(loanInvestors.deletedAt),
         liveLoanOf(userId),
       ),
     ),
