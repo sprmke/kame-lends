@@ -6,6 +6,7 @@
 <LegalPage
 	title="Privacy Policy"
 	summary={`How ${APP_NAME} stores and uses the information you and your lending parties provide.`}
+	updated="December 27, 2026"
 >
 	<section>
 		<h2>What we store</h2>
@@ -17,8 +18,8 @@
 		</p>
 		<p>
 			Receipt scanning is optional. When it is enabled and you upload a receipt, the image and
-			the extracted transfer details are processed by an AI provider (Anthropic, OpenAI, or
-			Google). The app stores the receipt and the result you choose to save.
+			the extracted transfer details are processed by an AI provider (Anthropic, OpenAI,
+			Google, or Groq). The app stores the receipt and the result you choose to save.
 		</p>
 		<p>
 			The Ask Kame assistant is also optional. When you ask a question, the app looks up the records
@@ -55,7 +56,7 @@
 			needed to perform their part of the service.
 		</p>
 		<p>
-			For AI processing, Anthropic, OpenAI, and Google act as processors. Each request goes to
+			For AI processing, Anthropic, OpenAI, Google, and Groq act as processors. Groq only handles receipt scans, never assistant questions. Each request goes to
 			one of them, and to the next if the first is unavailable. Production use should rely on
 			provider plans that do not train on customer data.
 		</p>
