@@ -52,7 +52,7 @@ test("settings agent access keeps the form when the answer is cut off", async ({
   await gotoApp(page, "/settings");
   await page.waitForLoadState("networkidle");
   const card = page.locator("#settings-agents");
-  await card.getByRole("button", { name: "Add" }).click();
+  await card.getByRole("button", { name: "Add agent token" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Cut off");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("The answer was cut off.")).toBeVisible();
@@ -70,7 +70,7 @@ test("settings agent access creates a token, shows it once and revokes it", asyn
   await page.waitForLoadState("networkidle");
   const add = page
     .locator("#settings-agents")
-    .getByRole("button", { name: "Add" });
+    .getByRole("button", { name: "Add agent token" });
 
   await add.click();
   await expect(page.getByLabel("Name", { exact: true })).toBeFocused();

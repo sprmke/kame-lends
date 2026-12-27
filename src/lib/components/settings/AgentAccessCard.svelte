@@ -141,6 +141,7 @@
 				variant="outline"
 				size="sm"
 				class="min-h-11"
+				aria-label="Add agent token"
 				onclick={openForm}
 			>
 				<Plus class="mr-1 h-3.5 w-3.5" />
