@@ -179,7 +179,7 @@ Checked live on 2026-11-21:
 - The assistant tries **Claude Sonnet 5.5** first ($2 / $10 per 1M), then **OpenAI gpt-5.4-mini** ($0.75 / $4.50), then Gemini; each needs its own key and is skipped without one. A Claude or OpenAI model is swapped without a deploy with `ANTHROPIC_MODEL_OVERRIDE_ASSISTANT_CHAT` or `OPENAI_MODEL_OVERRIDE_ASSISTANT_CHAT`.
 - Both Gemini models are overridable without a deploy: `GEMINI_MODEL_OVERRIDE_RECEIPT_EXTRACTION`, `GEMINI_MODEL_OVERRIDE_ASSISTANT_CHAT`.
 
-A turn with a cached prefix and 2–4k tokens of tool results costs roughly **one cent or less**. Caps default to 60 turns and $1 per user per day.
+A turn is 2–3 rounds. On Gemini it costs roughly **one cent**; on Claude, the first choice, roughly **3–5 cents** (estimate; no prompt caching is sent to Claude yet), so the default $1 per user per day cap allows about 20–30 Claude turns. Caps default to 60 turns and $1 per user per day.
 
 ## Viewer matrix (verified against the code)
 
