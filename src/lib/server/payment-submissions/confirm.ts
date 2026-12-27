@@ -214,6 +214,16 @@ export async function confirmPaymentSubmission(input: {
   try {
     await db.transaction(async (tx) => {
       await lockLoanForPayment(tx, existing.loanId);
+      const current = await tx.query.loanPaymentSubmissions.findFirst({
+        where: eq(loanPaymentSubmissions.id, existing.id),
+        columns: { status: true, version: true },
+      });
+      if (
+        current?.status !== "pending" ||
+        current.version !== existing.version
+      ) {
+        throw new Error("CONFLICT");
+      }
       const { balanceC } = await payableBalanceAfterPendingC(existing.loanId, {
         paidDateKey: paidKey,
         excludeSubmissionId: existing.id,

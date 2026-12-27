@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import {
   borrowers,
@@ -17,6 +17,7 @@ import {
 } from "$lib/server/db/schema";
 import { approveLoanRequest } from "$lib/server/loan-requests/approve";
 import { confirmPaymentSubmission } from "$lib/server/payment-submissions/confirm";
+import { lockLoanForPayment } from "$lib/server/payments/record-received-payments";
 
 /**
  * Money-path coverage for borrower self-service: approve applies proposed
@@ -773,5 +774,131 @@ describe("borrower self-service money paths", () => {
     expect(result.ok).toBe(true);
     const written = await paymentsFromSubmission(pendingId);
     expect(written.map((row) => row.interestPeriodId)).toEqual([smallPeriodId]);
+  });
+  it("confirm ignores a period's payments that sit on a soft-deleted allocation", async () => {
+    const [removedAllocation] = await db
+      .insert(loanInvestors)
+      .values({
+        loanId: capLoanId,
+        investorId: secondInvestorId,
+        amount: "100000",
+        interestRate: "5",
+        interestType: "rate",
+        sentDate: new Date("2026-01-15T00:00:00.000Z"),
+        isPaid: true,
+        hasMultipleInterest: true,
+        deletedAt: new Date("2026-03-02T00:00:00.000Z"),
+      })
+      .returning();
+    await db.insert(receivedPayments).values({
+      loanInvestorId: removedAllocation.id,
+      interestPeriodId: largePeriodId,
+      amount: "5000",
+      receivedDate: new Date("2026-03-01T00:00:00.000Z"),
+    });
+
+    const pendingId = await createSubmission(capLoanId, "5000");
+    const result = await confirmPaymentSubmission({
+      submissionId: pendingId,
+      ownerUserId: ownerId,
+      body: {
+        version: 1,
+        split: [
+          {
+            loanInvestorId: largeAllocationId,
+            amount: 5000,
+            interestPeriodId: largePeriodId,
+          },
+        ],
+      },
+    });
+    expect(result.ok).toBe(true);
+    const written = await paymentsFromSubmission(pendingId);
+    expect(
+      written.map((row) => [row.loanInvestorId, row.interestPeriodId]),
+    ).toEqual([[largeAllocationId, largePeriodId]]);
+  });
+
+  it("confirm returns a conflict when the submission was confirmed while it waited for the loan lock", async () => {
+    const [raceLoan] = await db
+      .insert(loans)
+      .values({
+        userId: ownerId,
+        borrowerId,
+        loanName: `BSS Race Loan ${tag}`,
+        type: "Lot Title",
+        dueDate: new Date("2027-12-31T00:00:00.000Z"),
+        status: "Fully Funded",
+      })
+      .returning();
+    const [raceAllocation] = await db
+      .insert(loanInvestors)
+      .values({
+        loanId: raceLoan.id,
+        investorId,
+        amount: "1000",
+        interestRate: "0",
+        interestType: "rate",
+        sentDate: new Date("2026-01-15T00:00:00.000Z"),
+        isPaid: true,
+      })
+      .returning();
+    const pendingId = await createSubmission(raceLoan.id, "1000");
+
+    let releaseLock = () => {};
+    const lockReleased = new Promise<void>((resolve) => {
+      releaseLock = resolve;
+    });
+    let lockTaken = () => {};
+    const lockHeld = new Promise<void>((resolve) => {
+      lockTaken = resolve;
+    });
+    const firstConfirm = db.transaction(async (tx) => {
+      await lockLoanForPayment(tx, raceLoan.id);
+      lockTaken();
+      await lockReleased;
+      await tx.insert(receivedPayments).values({
+        loanInvestorId: raceAllocation.id,
+        interestPeriodId: null,
+        amount: "1000",
+        receivedDate: new Date("2026-05-01T00:00:00.000Z"),
+        sourceSubmissionId: pendingId,
+      });
+      await tx
+        .update(loanPaymentSubmissions)
+        .set({ status: "confirmed", version: 2 })
+        .where(eq(loanPaymentSubmissions.id, pendingId));
+    });
+    await lockHeld;
+
+    const secondConfirm = confirmPaymentSubmission({
+      submissionId: pendingId,
+      ownerUserId: ownerId,
+      body: {
+        version: 1,
+        split: [
+          {
+            loanInvestorId: raceAllocation.id,
+            amount: 1000,
+            interestPeriodId: null,
+          },
+        ],
+      },
+    });
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const waiting: unknown = await db.execute(
+        sql`select 1 from pg_locks where not granted`,
+      );
+      const rows = Array.isArray(waiting)
+        ? waiting
+        : (waiting as { rows: unknown[] }).rows;
+      if (rows.length > 0) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    releaseLock();
+    await firstConfirm;
+
+    expect(await secondConfirm).toMatchObject({ ok: false, status: 409 });
+    expect(await paymentsFromSubmission(pendingId)).toHaveLength(1);
   });
 });

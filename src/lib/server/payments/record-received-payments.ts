@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { RequestEvent } from "@sveltejs/kit";
 import { toLocalDateString } from "$lib/date-utils";
 import { centavosToPesos, toCentavos } from "$lib/money/centavos";
@@ -105,6 +105,10 @@ export async function checkReceivedPaymentCaps(
   const linkedPayments = await client.query.receivedPayments.findMany({
     where: and(
       eq(receivedPayments.interestPeriodId, period.id),
+      inArray(
+        receivedPayments.loanInvestorId,
+        allocations.map((allocation) => allocation.id),
+      ),
       isNull(receivedPayments.deletedAt),
     ),
   });
