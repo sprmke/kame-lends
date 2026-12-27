@@ -84,6 +84,13 @@ describe("borrower self-service money paths", () => {
     });
   }
 
+  function firstRowNumber(result: unknown): number {
+    const rows = Array.isArray(result)
+      ? result
+      : (result as { rows: unknown[] }).rows;
+    return Number((rows[0] as { n: number | string }).n);
+  }
+
   const approveBody = (version: number, witnessIds?: number[]) => ({
     version,
     investorData: [
@@ -819,6 +826,72 @@ describe("borrower self-service money paths", () => {
     ).toEqual([[largeAllocationId, largePeriodId]]);
   });
 
+  it("confirm counts earlier split rows against the lender's balance", async () => {
+    const [splitLoan] = await db
+      .insert(loans)
+      .values({
+        userId: ownerId,
+        borrowerId,
+        loanName: `BSS Split Loan ${tag}`,
+        type: "Lot Title",
+        dueDate: new Date("2027-12-31T00:00:00.000Z"),
+        status: "Fully Funded",
+      })
+      .returning();
+    const [firstLender] = await db
+      .insert(loanInvestors)
+      .values(
+        [investorId, secondInvestorId].map((lenderId) => ({
+          loanId: splitLoan.id,
+          investorId: lenderId,
+          amount: "1000",
+          interestRate: "10",
+          interestType: "rate" as const,
+          sentDate: new Date("2026-01-15T00:00:00.000Z"),
+          isPaid: true,
+          hasMultipleInterest: true,
+        })),
+      )
+      .returning();
+    const [firstPeriod] = await db
+      .insert(interestPeriods)
+      .values({
+        loanInvestorId: firstLender.id,
+        dueDate: new Date("2026-06-30T00:00:00.000Z"),
+        interestRate: "10",
+        interestType: "rate",
+        status: "Pending",
+      })
+      .returning();
+
+    const pendingId = await createSubmission(splitLoan.id, "1101");
+    const result = await confirmPaymentSubmission({
+      submissionId: pendingId,
+      ownerUserId: ownerId,
+      body: {
+        version: 1,
+        split: [
+          {
+            loanInvestorId: firstLender.id,
+            amount: 100,
+            interestPeriodId: firstPeriod.id,
+          },
+          {
+            loanInvestorId: firstLender.id,
+            amount: 1001,
+            interestPeriodId: null,
+          },
+        ],
+      },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      status: 400,
+      error: "This exceeds the lender's remaining balance (1000.00).",
+    });
+    expect(await paymentsFromSubmission(pendingId)).toHaveLength(0);
+  });
+
   it("confirm returns a conflict when the submission was confirmed while it waited for the loan lock", async () => {
     const [raceLoan] = await db
       .insert(loans)
@@ -849,13 +922,15 @@ describe("borrower self-service money paths", () => {
     const lockReleased = new Promise<void>((resolve) => {
       releaseLock = resolve;
     });
-    let lockTaken = () => {};
-    const lockHeld = new Promise<void>((resolve) => {
+    let lockTaken: (holderPid: number) => void = () => {};
+    const lockHeld = new Promise<number>((resolve) => {
       lockTaken = resolve;
     });
     const firstConfirm = db.transaction(async (tx) => {
       await lockLoanForPayment(tx, raceLoan.id);
-      lockTaken();
+      lockTaken(
+        firstRowNumber(await tx.execute(sql`select pg_backend_pid() as n`)),
+      );
       await lockReleased;
       await tx.insert(receivedPayments).values({
         loanInvestorId: raceAllocation.id,
@@ -866,10 +941,10 @@ describe("borrower self-service money paths", () => {
       });
       await tx
         .update(loanPaymentSubmissions)
-        .set({ status: "confirmed", version: 2 })
+        .set({ status: "confirmed", version: 2, decidedAt: new Date() })
         .where(eq(loanPaymentSubmissions.id, pendingId));
     });
-    await lockHeld;
+    const holderPid = await lockHeld;
 
     const secondConfirm = confirmPaymentSubmission({
       submissionId: pendingId,
@@ -885,18 +960,24 @@ describe("borrower self-service money paths", () => {
         ],
       },
     });
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const waiting: unknown = await db.execute(
-        sql`select 1 from pg_locks where not granted`,
-      );
-      const rows = Array.isArray(waiting)
-        ? waiting
-        : (waiting as { rows: unknown[] }).rows;
-      if (rows.length > 0) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
+    let secondWaited = false;
+    try {
+      for (let attempt = 0; attempt < 250 && !secondWaited; attempt += 1) {
+        secondWaited =
+          firstRowNumber(
+            await db.execute(
+              sql`select count(*)::int as n from pg_stat_activity where ${holderPid}::int = any(pg_blocking_pids(pid))`,
+            ),
+          ) > 0;
+        if (!secondWaited) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      }
+    } finally {
+      releaseLock();
+      await firstConfirm;
     }
-    releaseLock();
-    await firstConfirm;
+    expect(secondWaited).toBe(true);
 
     expect(await secondConfirm).toMatchObject({ ok: false, status: 409 });
     expect(await paymentsFromSubmission(pendingId)).toHaveLength(1);
