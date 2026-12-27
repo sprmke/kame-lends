@@ -59,8 +59,9 @@
 			needed to perform their part of the service.
 		</p>
 		<p>
-			For AI processing, Anthropic, OpenAI, Google, and Groq act as processors. Groq only handles receipt scans, never assistant questions. A receipt scan goes to the
-			first of them that is available. Production use should rely on
+			For AI processing, Anthropic, OpenAI, Google, and Groq act as processors. Groq only handles receipt scans, never assistant questions. Providers are tried in order,
+			and when one fails the next one may receive the same receipt scan or assistant question.
+			Production use should rely on
 			provider plans that do not train on customer data.
 		</p>
 	</section>
