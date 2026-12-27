@@ -146,15 +146,19 @@ function turnFrom(
       ? [{ type: "text", text: part.text }]
       : [];
   });
-  if (native.length === 0) throw new AttemptError("empty", null, null, usage);
+  const text = textOf(parts);
+  const calls = callsOf(parts);
+  if (calls.length === 0 && !text.trim()) {
+    throw new AttemptError("empty", null, null, usage);
+  }
   return {
     message: {
       role: "assistant",
       parts,
       native: { provider: "gemini", data: native },
     },
-    text: textOf(parts).trim(),
-    calls: callsOf(parts),
+    text: text.trim(),
+    calls,
     usage,
     finishReason,
   };

@@ -263,6 +263,45 @@ describe("assistant provider chain", () => {
     ]);
   });
 
+  it.each([
+    ["a thinking-only reply", [{ text: "hmm", thought: true }]],
+    ["a blank text reply", [{ text: "  \n" }]],
+  ])(
+    "fails over from Gemini on %s and meters what it cost",
+    async (_name, parts) => {
+      const { fetchMock, deps } = setup();
+      fetchMock.mockImplementation(async (url: string) =>
+        new URL(url).host === "generativelanguage.googleapis.com"
+          ? json({
+              candidates: [{ content: { parts }, finishReason: "STOP" }],
+              usageMetadata: {
+                promptTokenCount: 200,
+                candidatesTokenCount: 30,
+              },
+            })
+          : claudeCall(),
+      );
+      const wasted: Array<[string, unknown]> = [];
+
+      const result = await callModelWithTools(
+        request({
+          route: defaultRoute,
+          onWastedUsage: (provider, usage) => wasted.push([provider, usage]),
+        }),
+        deps,
+      );
+
+      expect(result).toMatchObject({
+        provider: "anthropic",
+        fallbackUsed: true,
+        failedProviders: ["gemini"],
+      });
+      expect(wasted).toEqual([
+        ["gemini", { inputTokens: 200, outputTokens: 30 }],
+      ]);
+    },
+  );
+
   it("starts at the preferred provider and still falls back to the rest", async () => {
     const { fetchMock, deps } = setup();
     fetchMock.mockImplementation(async (url: string) =>
