@@ -28,6 +28,14 @@ test("settings page renders maintenance controls", async ({ page }) => {
   ).toBeVisible();
 });
 
+let agentTokenId: string | undefined;
+
+// A failed run must not leave an active token behind: ten of them block new ones.
+test.afterEach(async ({ request }) => {
+  if (agentTokenId) await request.delete(`/api/agent/tokens/${agentTokenId}`);
+  agentTokenId = undefined;
+});
+
 test("settings agent access creates a token, shows it once and revokes it", async ({
   page,
   context,
@@ -43,15 +51,24 @@ test("settings agent access creates a token, shows it once and revokes it", asyn
 
   await add.click();
   await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+  const card = page.locator("#settings-agents");
+  await expect(card).toContainText("Can read your loans");
+  await expect(card).not.toContainText("delete");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(add).toBeFocused();
 
   await add.click();
   await page.getByLabel("Name", { exact: true }).fill(name);
+  await card.locator("#agent-token-scopes").click();
+  await page.getByRole("option", { name: "Read and write" }).click();
+  await expect(card).toContainText("Can read, add, change and delete");
+  const created = page.waitForResponse("**/api/agent/tokens");
   await page.getByRole("button", { name: "Create", exact: true }).click();
+  agentTokenId = ((await (await created).json()) as { id: string }).id;
   const panel = page.getByRole("group", { name: /Copy your token now/ });
   await expect(panel).toBeFocused();
-  await expect(panel).toContainText("Keep it private");
+  await expect(panel).toContainText("can read, add, change and delete");
+  await expect(card.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
   await panel.getByRole("button", { name: "Copy" }).click();
   const token = await page.evaluate(() => navigator.clipboard.readText());
   expect(token).toMatch(/^kame_agt_[\w-]{43}$/);
@@ -89,6 +106,7 @@ test("settings agent access drops a token that another tab revoked", async ({
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   const { id } = (await created.json()) as { id: string };
+  agentTokenId = id;
   await gotoApp(page, "/settings");
   await page.waitForLoadState("networkidle");
   const revoke = page.getByRole("button", { name: `Revoke ${name}` });

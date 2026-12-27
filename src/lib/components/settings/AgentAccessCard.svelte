@@ -21,6 +21,11 @@
 		read: 'Read only',
 		'read write': 'Read and write'
 	};
+	const SCOPE_REACH: Record<AgentScopes, string> = {
+		read: 'read your loans, payments, contacts, groups and bank loans',
+		'read write':
+			'read, add, change and delete your loans, payments and bank loans, answer loan requests, and read your contacts and groups'
+	};
 	const EXPIRY_DAYS = [30, 90, AGENT_TOKEN_DEFAULT_DAYS, AGENT_TOKEN_MAX_DAYS];
 
 	let { initialTokens = [] }: { initialTokens?: AgentTokenSummary[] } = $props();
@@ -154,7 +159,7 @@
 			>
 				<p id="agent-token-created" class="text-sm font-medium">Copy your token now. You won't see it again.</p>
 				<p class="text-muted-foreground text-sm">
-					Anyone who has it can open your loans. Keep it private, like a password.
+					Anyone who has it can {SCOPE_REACH[scopes]}. Keep it private, like a password.
 				</p>
 				<code class="bg-muted block rounded-lg p-3 text-sm break-all">{newToken}</code>
 				<div class="flex flex-col gap-2 sm:flex-row">
@@ -232,6 +237,7 @@
 						</Select.Root>
 					</div>
 				</div>
+				<p class="text-muted-foreground text-sm" aria-live="polite">Can {SCOPE_REACH[scopes]}.</p>
 				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-start">
 					<Button
 						type="button"
@@ -250,7 +256,8 @@
 			</form>
 		{/if}
 
-		{#if tokens.length > 0}
+		<!-- Hidden with Add, so a revoke always has a button to give the focus to. -->
+		{#if !isFormOpen && !newToken && tokens.length > 0}
 			<ul class="space-y-2">
 				{#each tokens as token (token.id)}
 					<li
@@ -279,7 +286,7 @@
 					</li>
 				{/each}
 			</ul>
-		{:else if !isFormOpen}
+		{:else if !isFormOpen && !newToken}
 			<ListEmptyState message="No tokens yet." icon={KeyRound} />
 		{/if}
 	</Card.Content>
