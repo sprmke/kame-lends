@@ -54,4 +54,17 @@ describe("verify-kame-lends control CLI", () => {
     expect(bad.status).toBe(1);
     expect(JSON.parse(bad.stdout)).toMatchObject({ ok: false });
   });
+
+  it("delivers a large JSON record through a pipe before exiting", () => {
+    const script = `import { exitAfterFlush } from ${JSON.stringify(CONTROL)};
+      process.stdout.write("x".repeat(300000));
+      exitAfterFlush(0);`;
+    const child = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", script],
+      { encoding: "utf8", maxBuffer: 1e6 },
+    );
+    expect(child.status).toBe(0);
+    expect(child.stdout.length).toBe(300000);
+  });
 });

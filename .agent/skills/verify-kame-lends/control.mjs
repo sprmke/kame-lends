@@ -353,18 +353,26 @@ async function connect() {
     fs.rmSync(portFile, { force: true });
     const flags = `--headless=new --remote-debugging-port=0 --no-first-run
       --no-default-browser-check --window-size=1280,900 about:blank`;
+    const executable = chromium.executablePath();
     const child = spawn(
-      chromium.executablePath(),
+      executable,
       [...flags.split(/\s+/), `--user-data-dir=${PROFILE}`],
       { detached: true, stdio: "ignore" },
     );
     child.unref();
-    const cdpPort = await waitFor(
-      () =>
+    let spawnError;
+    child.once("error", (error) => (spawnError = error));
+    const cdpPort = await waitFor(() => {
+      if (spawnError)
+        fail(
+          `headless Chrome did not start: ${spawnError.message}`,
+          `no Chromium at ${executable}: run bun install so @playwright/test matches the installed browsers`,
+        );
+      return (
         fs.existsSync(portFile) &&
-        Number(fs.readFileSync(portFile, "utf8").split("\n")[0]),
-      20_000,
-    );
+        Number(fs.readFileSync(portFile, "utf8").split("\n")[0])
+      );
+    }, 20_000);
     if (!cdpPort)
       fail("headless Chrome did not start", "run down, then try again");
     state.browser = { ...track(child.pid), cdpPort };
@@ -553,6 +561,9 @@ async function main(argv) {
   return result.ok ? 0 : 1;
 }
 
+export const exitAfterFlush = (code) =>
+  process.stdout.write("", () => process.exit(code));
+
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === SELF) {
-  main(process.argv.slice(2)).then((code) => process.exit(code));
+  main(process.argv.slice(2)).then(exitAfterFlush);
 }

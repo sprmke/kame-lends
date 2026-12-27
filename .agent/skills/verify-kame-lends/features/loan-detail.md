@@ -13,7 +13,7 @@ On `/loans`, click a loan name (table on desktop, timeline entry on phone).
 
 ## Driving it with control.mjs
 
-Preconditions: `login e2e`, `open /loans` at 1280.
+Preconditions: `login e2e`, `open /loans` at 1280, then `click button "Table view"` (the list remembers the last view).
 
 | Action  | Command                               | Proof                                                               |
 | ------- | ------------------------------------- | ------------------------------------------------------------------- |
