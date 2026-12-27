@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, count, desc, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db } from "$lib/server/db";
 import { agentTokens, users } from "$lib/server/db/schema";
@@ -25,30 +25,39 @@ export async function createAgentToken(
   userId: string,
   input: AgentTokenCreate,
 ): Promise<(AgentTokenSummary & { token: string }) | null> {
-  const [active] = await db
-    .select({ value: count() })
-    .from(agentTokens)
-    .where(
-      and(
-        eq(agentTokens.userId, userId),
-        isNull(agentTokens.revokedAt),
-        gt(agentTokens.expiresAt, new Date()),
-      ),
-    );
-  if (active.value >= MAX_ACTIVE_AGENT_TOKENS) return null;
-
   const token = `${TOKEN_MARK}${randomBytes(32).toString("base64url")}`;
-  const [row] = await db
-    .insert(agentTokens)
-    .values({
-      userId,
-      name: input.name,
-      tokenHash: hashToken(token),
-      tokenPrefix: token.slice(0, PREFIX_LENGTH),
-      scopes: input.scopes,
-      expiresAt: new Date(Date.now() + input.expiresInDays * DAY_MS),
-    })
-    .returning();
+  const row = await db.transaction(async (tx) => {
+    // One at a time per user, so requests sent together cannot pass the limit.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
+    const [active] = await tx
+      .select({ value: count() })
+      .from(agentTokens)
+      .where(
+        and(
+          eq(agentTokens.userId, userId),
+          isNull(agentTokens.revokedAt),
+          gt(agentTokens.expiresAt, new Date()),
+        ),
+      );
+    if (active.value >= MAX_ACTIVE_AGENT_TOKENS) return null;
+    const [created] = await tx
+      .insert(agentTokens)
+      .values({
+        userId,
+        name: input.name,
+        tokenHash: hashToken(token),
+        tokenPrefix: token.slice(0, PREFIX_LENGTH),
+        scopes: input.scopes,
+        expiresAt: new Date(Date.now() + input.expiresInDays * DAY_MS),
+      })
+      .returning();
+    return created;
+  });
+  if (!row) return null;
   const { id, name, tokenPrefix, scopes, expiresAt, lastUsedAt, createdAt } =
     row;
   return {
@@ -120,7 +129,6 @@ export async function findAgentIdentity(
   const [row] = await db
     .select({
       tokenId: agentTokens.id,
-      tokenHash: agentTokens.tokenHash,
       scopes: agentTokens.scopes,
       expiresAt: agentTokens.expiresAt,
       user: {
@@ -141,9 +149,7 @@ export async function findAgentIdentity(
       ),
     )
     .limit(1);
-  if (!row || !timingSafeEqual(Buffer.from(row.tokenHash), Buffer.from(hash))) {
-    return null;
-  }
+  if (!row) return null;
 
   await db
     .update(agentTokens)

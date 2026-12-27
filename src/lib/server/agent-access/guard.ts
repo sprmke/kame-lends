@@ -41,6 +41,13 @@ export async function signInAgent(
   return "ok";
 }
 
+function tooManyRequests(retryAfterSec: number): Response {
+  return json(
+    { error: "Too many requests" },
+    { status: 429, headers: { "Retry-After": String(retryAfterSec) } },
+  );
+}
+
 function forbidden(message: string): Response {
   return json({ error: message }, { status: 403 });
 }
@@ -75,15 +82,7 @@ export async function runAgentOperation(
     `agent:${agent.tokenId}`,
     REQUESTS_PER_MINUTE,
   );
-  if (!limit.allowed) {
-    return json(
-      { error: "Too many requests" },
-      {
-        status: 429,
-        headers: { "Retry-After": String(limit.retryAfterSec) },
-      },
-    );
-  }
+  if (!limit.allowed) return tooManyRequests(limit.retryAfterSec);
 
   const operation = findAgentOperation(event.request.method, event.route.id);
   if (!operation) {
@@ -96,6 +95,13 @@ export async function runAgentOperation(
       });
     }
     return forbidden("Not available to agent tokens");
+  }
+  if (operation.perMinute) {
+    const own = await consumeRateLimit(
+      `agent:${agent.tokenId}:${operation.id}`,
+      operation.perMinute,
+    );
+    if (!own.allowed) return tooManyRequests(own.retryAfterSec);
   }
   if (operation.access === "read") {
     return checkAndRun(event, operation, agent, run);

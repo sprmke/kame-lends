@@ -240,6 +240,20 @@ describe("agent token sign-in", () => {
     });
   });
 
+  it("limits receipt uploads per token to 10 a minute", async () => {
+    const { token } = await insertToken(mine.ownerId);
+    const statuses: number[] = [];
+    for (let index = 0; index < 11; index += 1) {
+      statuses.push(
+        (await call("POST", "/api/storage/upload", { token })).status,
+      );
+    }
+    expect(statuses.slice(0, 10)).not.toContain(429);
+    expect(statuses[10]).toBe(429);
+    const other = await call("GET", "/api/agent/manifest", { token });
+    expect(other.status).toBe(200);
+  });
+
   it("limits requests per token", async () => {
     const { token } = await insertToken(mine.ownerId);
     const statuses: number[] = [];
@@ -542,6 +556,99 @@ describe("agent operations stay on the user's own data", () => {
     expect(one.status).toBe(404);
   });
 
+  it("refuses a payment split on another user's interest period", async () => {
+    const [submission] = await db
+      .insert(loanPaymentSubmissions)
+      .values({
+        loanId: mine.loanId,
+        submittedByUserId: theirs.ownerId,
+        amount: "100",
+        paidDate: new Date("2026-03-01"),
+        purpose: "next_due",
+        outstandingAtSubmit: "100",
+      })
+      .returning();
+    const confirm = (interestPeriodId: number) =>
+      call("POST", `/api/payment-submissions/${submission.id}/confirm`, {
+        token: readWrite.token,
+        body: {
+          version: submission.version,
+          split: [
+            {
+              loanInvestorId: mine.keepAllocationId,
+              interestPeriodId,
+              amount: 100,
+            },
+          ],
+        },
+      });
+    const refused = await confirm(theirs.keepPeriodId);
+    expect(refused.status).toBe(400);
+    const saved = () =>
+      db.query.receivedPayments.findMany({
+        where: eq(receivedPayments.sourceSubmissionId, submission.id),
+      });
+    expect(await saved()).toEqual([]);
+
+    expect((await confirm(mine.keepPeriodId)).status).toBe(200);
+    expect((await saved()).map((row) => row.interestPeriodId)).toEqual([
+      mine.keepPeriodId,
+    ]);
+  });
+
+  it("accepts a split on another share of the same investor, not another investor's", async () => {
+    // As the app proposes it when an investor's first share has no periods.
+    const [secondShare] = await db
+      .insert(loanInvestors)
+      .values({
+        loanId: mine.loanId,
+        investorId: mine.keepInvestorId,
+        amount: "1000",
+        interestRate: "0",
+        sentDate: new Date("2026-02-01"),
+      })
+      .returning();
+    const [submission] = await db
+      .insert(loanPaymentSubmissions)
+      .values({
+        loanId: mine.loanId,
+        submittedByUserId: theirs.ownerId,
+        amount: "100",
+        paidDate: new Date("2026-03-01"),
+        purpose: "next_due",
+        outstandingAtSubmit: "100",
+      })
+      .returning();
+    const confirm = async (loanInvestorId: number) =>
+      (
+        await call(
+          "POST",
+          `/api/payment-submissions/${submission.id}/confirm`,
+          {
+            token: readWrite.token,
+            body: {
+              version: submission.version,
+              split: [
+                {
+                  loanInvestorId,
+                  interestPeriodId: mine.keepPeriodId,
+                  amount: 100,
+                },
+              ],
+            },
+          },
+        )
+      ).status;
+    try {
+      expect(await confirm(mine.dropAllocationId)).toBe(400);
+      expect(await confirm(secondShare.id)).toBe(200);
+    } finally {
+      await db
+        .delete(loanInvestors)
+        .where(eq(loanInvestors.id, secondShare.id));
+    }
+  });
+
   it("refuses contract details, which can point at another user's witness", async () => {
     const [witness] = await db
       .insert(witnesses)
@@ -702,6 +809,63 @@ describe("agent work on the user's own loan", () => {
     expect(row?.lastUsedAt).toBeInstanceOf(Date);
   });
 
+  it("gives the principal's date when all interest is paid", async () => {
+    const extra = await createLoanFixture();
+    const { token } = await insertToken(extra.ownerId);
+    await db
+      .update(loanInvestors)
+      .set({ deletedAt: new Date() })
+      .where(eq(loanInvestors.id, extra.dropAllocationId));
+    const { loans: rows } = await (
+      await call("GET", "/api/agent/loans", { token })
+    ).json();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].balance).toBe(100_000);
+    expect(rows[0].nextDueDate).toBe("2027-06-30");
+    await cleanupLoanFixture(extra);
+  });
+
+  it("gives a bank loan period the status it has today", async () => {
+    const [debt] = await db
+      .insert(debts)
+      .values({
+        userId: mine.ownerId,
+        investorId: mine.keepInvestorId,
+        name: "Late",
+        amount: "1000",
+        date: new Date("2026-01-01"),
+        interestRate: "5",
+      })
+      .returning();
+    const periods = await db
+      .insert(debtInterestPeriods)
+      .values(
+        [1, 2, 3].map((periodNumber) => ({
+          debtId: debt.id,
+          periodNumber,
+          dueDate: new Date(`2026-0${periodNumber}-01`),
+          expectedInstallment: "100",
+        })),
+      )
+      .returning();
+    await db.insert(debtReceivedPayments).values(
+      [
+        { debtInterestPeriodId: periods[1].id, amount: "40" },
+        { debtInterestPeriodId: periods[2].id, amount: "100" },
+      ].map((row) => ({ ...row, receivedDate: new Date("2026-03-01") })),
+    );
+    const body = await (
+      await call("GET", `/api/agent/debts/${debt.id}`, {
+        token: readOnly.token,
+      })
+    ).json();
+    expect(body.periods.map((row: { status: string }) => row.status)).toEqual([
+      "Overdue",
+      "Incomplete",
+      "Completed",
+    ]);
+  });
+
   it("does not count money that was not sent, or an allocation that was removed", async () => {
     const extra = await createLoanFixture();
     const { token } = await insertToken(extra.ownerId);
@@ -761,6 +925,20 @@ describe("managing tokens in the browser", () => {
     expect((await call("GET", "/api/agent/summary", { token })).status).toBe(
       401,
     );
+  });
+
+  it("keeps the limit when many tokens are asked for at once", async () => {
+    const answers = await Promise.all(
+      Array.from({ length: 15 }, (_, index) =>
+        call("POST", "/api/agent/tokens", {
+          cookie: theirs.ownerId,
+          body: { name: `Token ${index}` },
+        }),
+      ),
+    );
+    const statuses = answers.map((answer) => answer.status).sort();
+    expect(statuses.filter((status) => status === 201)).toHaveLength(10);
+    expect(statuses.filter((status) => status === 409)).toHaveLength(5);
   });
 
   it("refuses an expiry over a year and an unknown scope", async () => {

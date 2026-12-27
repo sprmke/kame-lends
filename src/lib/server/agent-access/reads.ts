@@ -20,10 +20,12 @@ import { centavosToPesos } from "$lib/money/centavos";
 import { LOAN_STATUSES } from "$lib/schemas/loan";
 import { listLoanRequestsForUser } from "$lib/server/loan-requests/list";
 import { serializeSubmission } from "$lib/server/payment-submissions/helpers";
+import { derivePeriodStatus } from "$lib/server/debt-interest-period-sync";
 import { notFound } from "$lib/server/route-auth";
 import { parseIdParam } from "$lib/server/route-params";
 import {
   loadOwnedLoans,
+  openDues,
   overdueLoans,
   portfolioTotals,
   summarize,
@@ -133,7 +135,8 @@ export const readLoans = agentRead(
           type: loan.type,
           status: ledger.status,
           dueDate: ledger.dueDateKey,
-          nextDueDate: ledger.nextDueKey,
+          // The ledger's own next date looks at interest only.
+          nextDueDate: [...openDues(ledger).keys()].sort()[0] ?? null,
           borrower: loan.borrower,
           principal: centavosToPesos(ledger.principalC),
           interestExpected: centavosToPesos(ledger.interestExpectedC),
@@ -264,7 +267,15 @@ export const readDebt = agentRead(noQuery, async ({ userId, origin, id }) => {
       periodNumber: period.periodNumber,
       dueDate: period.dueDate,
       expectedInstallment: period.expectedInstallment,
-      status: period.status,
+      // The stored one is only refreshed when the app opens the bank loan.
+      status: derivePeriodStatus(
+        period.receivedPayments.reduce(
+          (sum, payment) => sum + Number(payment.amount),
+          0,
+        ),
+        Number(period.expectedInstallment),
+        period.dueDate,
+      ),
       payments: period.receivedPayments,
     })),
   };
