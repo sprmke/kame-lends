@@ -66,13 +66,15 @@ function assistantBlocks(message: ChatMessage): Block[] {
 }
 
 export function toAnthropicMessages(messages: ChatMessage[]) {
-  return messages.map((message) => ({
-    role: message.role,
-    content:
-      message.role === "assistant"
-        ? assistantBlocks(message)
-        : userBlocks(message.parts),
-  }));
+  return messages
+    .map((message) => ({
+      role: message.role,
+      content:
+        message.role === "assistant"
+          ? assistantBlocks(message)
+          : userBlocks(message.parts),
+    }))
+    .filter((message) => message.content.length > 0);
 }
 
 /**
@@ -129,7 +131,11 @@ function turnFrom(
   finishReason: string | null,
 ): ToolTurn {
   const parts: ChatPart[] = blocks.flatMap((block): ChatPart[] => {
-    if (block.type === "text" && typeof block.text === "string") {
+    if (
+      block.type === "text" &&
+      typeof block.text === "string" &&
+      block.text.trim()
+    ) {
       return [{ type: "text", text: block.text }];
     }
     if (block.type === "tool_use" && typeof block.name === "string") {
@@ -240,7 +246,10 @@ export function anthropicToolStream(): ToolStreamReader {
         }
         case "error":
           throw new AttemptError(
-            typed.error?.type === "overloaded_error" ? "server" : "network",
+            typed.error?.type === "overloaded_error" ||
+              typed.error?.type === "api_error"
+              ? "server"
+              : "bad_request",
           );
         default:
           return null;
