@@ -461,9 +461,18 @@ describe("generateStructured daily cost budget", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    for (const key of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"])
+    vi.mocked(getDailyCostUsd).mockResolvedValue(0);
+    for (const key of [
+      "ANTHROPIC_API_KEY",
+      "OPENAI_API_KEY",
+      "GEMINI_API_KEY",
+      "AI_ENABLED",
+      "AI_DISABLED_FEATURES",
+      "AI_RESPONSE_CACHE_DISABLED",
+      "AI_DAILY_COST_USD_PER_USER",
+    ]) {
       delete process.env[key];
-    delete process.env.AI_DAILY_COST_USD_PER_USER;
+    }
     process.env.ANTHROPIC_API_KEY = "ant-key";
     process.env.GEMINI_API_KEY = "key";
   });
