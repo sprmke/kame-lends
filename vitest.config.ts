@@ -4,7 +4,7 @@ import { sveltekit } from "@sveltejs/kit/vite";
 export default defineConfig({
   plugins: [sveltekit()],
   test: {
-    include: ["src/**/*.{test,spec}.{js,ts}"],
+    include: ["src/**/*.{test,spec}.{js,ts}", ".agent/skills/**/*.test.mjs"],
     exclude: ["**/node_modules/**", "**/*.integration.test.ts"],
     coverage: {
       provider: "v8",

@@ -65,6 +65,7 @@ bun run setup:ai-tooling
 | `ai-platform`                 | AI gateway, prompts, receipt scanning      |
 | `workflow`                    | docs/workflow lifecycle and moves          |
 | `workflow-intake-scratchpads` | `_to-prompt` / `_to-plan` emoji sync       |
+| `verify-kame-lends`           | Prove UI and flow changes in the real app  |
 
 ## Related
 
