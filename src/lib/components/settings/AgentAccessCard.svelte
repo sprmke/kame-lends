@@ -31,8 +31,14 @@
 	let isCreating = $state(false);
 	let newToken = $state<string | null>(null);
 	let isCopied = $state(false);
+	let newTokenPanel = $state<HTMLElement | null>(null);
 	let revokeTarget = $state<AgentTokenSummary | null>(null);
 	let isRevoking = $state(false);
+
+	// The form that had the focus is gone, so say and show where the token is.
+	$effect(() => {
+		if (newToken) newTokenPanel?.focus();
+	});
 
 	function openForm() {
 		name = '';
@@ -116,8 +122,14 @@
 		<p class="text-muted-foreground text-sm">Let your AI agent work with your loans.</p>
 
 		{#if newToken}
-			<div class="space-y-3 rounded-xl border border-border/60 bg-card p-3 sm:p-4">
-				<p class="text-sm font-medium">Copy your token now. You won't see it again.</p>
+			<div
+				bind:this={newTokenPanel}
+				class="space-y-3 rounded-xl border border-border/60 bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+				role="group"
+				aria-labelledby="agent-token-created"
+				tabindex="-1"
+			>
+				<p id="agent-token-created" class="text-sm font-medium">Copy your token now. You won't see it again.</p>
 				<code class="bg-muted block rounded-lg p-3 text-sm break-all">{newToken}</code>
 				<div class="flex flex-col gap-2 sm:flex-row">
 					<Button type="button" size="sm" class="min-h-11 w-full sm:w-auto" onclick={copyToken}>
@@ -256,7 +268,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>Revoke token</AlertDialog.Title>
 			<AlertDialog.Description>
-				{revokeTarget?.name} stops working right away.
+				The “{revokeTarget?.name}” token stops working right away.
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
