@@ -164,6 +164,28 @@ test("settings agent access drops a token that another tab revoked", async ({
   ).toBeFocused();
 });
 
+test("settings agent access removes an expired token", async ({
+  page,
+  request,
+}) => {
+  const name = `Agent ${Date.now()}`;
+  const created = await request.post("/api/agent/tokens", {
+    data: { name, scopes: "read write", expiresInDays: 30 },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  agentTokenId = ((await created.json()) as { id: string }).id;
+  await page.clock.setFixedTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const remove = page.getByRole("button", { name: `Remove ${name}` });
+  await remove.click();
+  const question = page.getByRole("dialog", { name: "Remove token" });
+  await expect(question).toContainText("It already expired");
+  await question.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Token removed")).toBeVisible();
+  await expect(remove).toHaveCount(0);
+});
+
 test("settings agent access keeps the focus when the sheet closes before a revoke ends", async ({
   page,
   request,
