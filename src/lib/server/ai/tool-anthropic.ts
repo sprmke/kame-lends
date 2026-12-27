@@ -9,7 +9,6 @@ import {
   callsOf,
   parseArguments,
   textOf,
-  toolResultText,
   type ChatMessage,
   type ChatPart,
   type StreamDelta,
@@ -30,7 +29,7 @@ function userBlocks(parts: ChatPart[]): Block[] {
       results.push({
         type: "tool_result",
         tool_use_id: part.id,
-        content: toolResultText(part.response),
+        content: JSON.stringify(part.response),
       });
     } else if (part.type === "text" && part.text.trim()) {
       rest.push({ type: "text", text: part.text });
@@ -51,7 +50,7 @@ function userBlocks(parts: ChatPart[]): Block[] {
 
 function assistantBlocks(message: ChatMessage): Block[] {
   if (message.native?.provider === "anthropic") {
-    return message.native.data as Block[];
+    return message.native.data;
   }
   return message.parts.flatMap((part): Block[] => {
     if (part.type === "text" && part.text.trim()) {

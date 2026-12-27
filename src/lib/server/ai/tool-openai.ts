@@ -10,7 +10,6 @@ import {
   callsOf,
   parseArguments,
   textOf,
-  toolResultText,
   type ChatMessage,
   type ChatPart,
   type StreamDelta,
@@ -28,7 +27,7 @@ function userMessages(message: ChatMessage): Wire[] {
           {
             role: "tool",
             tool_call_id: part.id,
-            content: toolResultText(part.response),
+            content: JSON.stringify(part.response),
           },
         ]
       : [],
