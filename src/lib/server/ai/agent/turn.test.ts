@@ -366,7 +366,7 @@ describe("runAssistantTurn pipeline", () => {
         provider: "gemini",
         model: "gemini-test",
         costUsd: 0.0001,
-        fallbackUsed: false,
+        fallbackUsed: true,
       };
     });
     state.loopImpls.push((options) => {
@@ -417,6 +417,7 @@ describe("runAssistantTurn pipeline", () => {
       inputTokens: 20,
       outputTokens: 10,
       estCostUsd: 0.0002,
+      fallbackUsed: true,
     });
   });
 

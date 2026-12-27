@@ -617,6 +617,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
           tokensIn: first.tokensIn + retry.loop.tokensIn,
           tokensOut: first.tokensOut + retry.loop.tokensOut,
           costUsd: first.costUsd + retry.loop.costUsd,
+          fallbackUsed: first.fallbackUsed || retry.loop.fallbackUsed,
         },
       };
       verify = verifyAnswer({

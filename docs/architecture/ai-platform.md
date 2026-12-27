@@ -10,16 +10,16 @@ Kame Lends uses AI to **pre-fill forms**, never to save data by itself. A person
 feature (receipt-extraction.ts)        assistant (agent/turn.ts)
   → client.ts       kill switch · daily cap · cache · zod validation + 1 repair retry · metering
     → transport.ts  only file that names providers · timeouts · retries · key rotation · provider chain · credit breaker · tools · SSE
-      → Claude → OpenAI → Gemini → Groq (receipts) · Claude → OpenAI → Gemini (assistant)
+      → Claude → OpenAI → Gemini → Groq (receipts) · Gemini → Claude → OpenAI (assistant)
 ```
 
-Each feature has an ordered **provider chain** in `features.ts`. A provider with no key is dropped, so with only `GEMINI_API_KEY(S)` set the chain is just Gemini, as before. Claude and OpenAI go first because they are paid from the monthly API credits; the free Gemini keys are the safety net that runs out. The assistant tool loop runs the same way: its chain is Claude, OpenAI, Gemini, and the server guard (`assertFeatureEnabled`) rejects assistant requests with `not_configured` unless a Claude, OpenAI or Gemini key is set (a Groq key alone is not enough, since Groq has no tool adapter). Tool results (borrower and investor names, loan details) therefore go to Anthropic and OpenAI as well as Google.
+Each feature has an ordered **provider chain** in `features.ts`. A provider with no key is dropped, so with only `GEMINI_API_KEY(S)` set the chain is just Gemini, as before. Claude and OpenAI go first because they are paid from the monthly API credits; the free Gemini keys are the safety net that runs out. The assistant tool loop runs the same way, but its chain is Gemini, Claude, OpenAI: Claude and OpenAI have not passed the assistant evals, so they answer only when Gemini fails (`AI_ASSISTANT_PROVIDER_ORDER` flips or trims it). The server guard (`assertFeatureEnabled`) rejects assistant requests with `not_configured` unless a Claude, OpenAI or Gemini key is set (a Groq key alone is not enough, since Groq has no tool adapter). Tool results (borrower and investor names, loan details) therefore go to Anthropic and OpenAI as well as Google.
 
 | File (`src/lib/server/ai/`)                               | Role                                                                                                                                                                                                                                                                                           |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `config.ts`                                               | Env: keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY(S)`, `GROQ_API_KEY`), `AI_ENABLED`, `AI_DISABLED_FEATURES`, `AI_DAILY_CALLS_PER_USER`, `AI_RESPONSE_CACHE_DISABLED`; assistant caps/rollout; `getAiStatus()`                                                                 |
 | `features.ts`                                             | Feature ids and the provider chain: model and price per step, `maxOutputTokens`, thinking level, per-attempt timeout, whole-call `deadlineMs`, env model overrides                                                                                                                             |
-| `transport.ts`                                            | Provider hosts, key rotation, retries, the chain loop with failover and the credit breaker, one whole-call deadline; `callModelWithTools` and `streamModelWithTools` run the assistant's tool rounds down the same chain (Claude, OpenAI, Gemini; no failover once a streamed token was shown) |
+| `transport.ts`                                            | Provider hosts, key rotation, retries, the chain loop with failover and the credit breaker, one whole-call deadline; `callModelWithTools` and `streamModelWithTools` run the assistant's tool rounds down the same chain (Gemini, Claude, OpenAI; no failover once a streamed token was shown) |
 | `transport-anthropic.ts`                                  | Anthropic Messages request (`x-api-key`, base64 image blocks, `output_config.format` JSON schema) and reply parsing                                                                                                                                                                            |
 | `transport-openai.ts`                                     | OpenAI Chat Completions request (`json_schema` strict, `image_url` data URIs) and reply parsing, shared with Groq                                                                                                                                                                              |
 | `tool-messages.ts`, `tool-anthropic.ts`, `tool-openai.ts` | Provider-neutral assistant tool-loop messages (text, image, `tool_call`, `tool_result`), and the Claude (`tool_use` / `tool_result`) and OpenAI (`tool_calls` / `tool` role) request, reply and stream-delta adapters. Claude thinking blocks are echoed back untouched                        |
@@ -54,21 +54,22 @@ One absolute deadline (`deadlineMs`, 55s) covers the whole call; the first call,
 
 ## Controls
 
-| Env                                   | Default        | Effect                                                                                     |
-| ------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
-| `ANTHROPIC_API_KEY`                   | unset          | Adds Claude to the chain (first for receipts)                                              |
-| `OPENAI_API_KEY`                      | unset          | Adds OpenAI to the chain (second for receipts)                                             |
-| `<PROVIDER>_MODEL_OVERRIDE_<FEATURE>` | unset          | Swap one step's model without a deploy, e.g. `ANTHROPIC_MODEL_OVERRIDE_RECEIPT_EXTRACTION` |
-| `AI_ENABLED`                          | on (with keys) | `false` turns every AI feature off                                                         |
-| `AI_DISABLED_FEATURES`                | none           | Comma list, e.g. `receipt_extraction`                                                      |
-| `AI_DAILY_CALLS_PER_USER`             | `300`          | Model calls per user per rolling 24h; `0` = unlimited                                      |
-| `AI_RESPONSE_CACHE_DISABLED`          | off            | `1` skips the cache                                                                        |
-| `AI_ASSISTANT_ROLLOUT`                | `owner`        | `owner` (admin role) or `all`                                                              |
-| `AI_DISABLED_TOOLS`                   | none           | Comma list of assistant tool names                                                         |
-| `AI_ASSISTANT_DAILY_TURNS_PER_USER`   | `60`           | User questions per rolling 24h; `0` = unlimited                                            |
-| `AI_DAILY_COST_USD_PER_USER`          | `1`            | Assistant spend per user per rolling 24h (`assistant_chat` rows only); `0` = unlimited     |
-| `AI_ASSISTANT_TURN_TOKEN_CEILING`     | `60000`        | Input + output tokens per turn                                                             |
-| `AI_ASSISTANT_RETENTION_DAYS`         | `90`           | Conversation retention before the lazy sweep                                               |
+| Env                                   | Default                   | Effect                                                                                     |
+| ------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `ANTHROPIC_API_KEY`                   | unset                     | Adds Claude to the chain (first for receipts)                                              |
+| `OPENAI_API_KEY`                      | unset                     | Adds OpenAI to the chain (second for receipts)                                             |
+| `AI_ASSISTANT_PROVIDER_ORDER`         | `gemini,anthropic,openai` | Reorders or trims the assistant chain (providers left out are dropped)                     |
+| `<PROVIDER>_MODEL_OVERRIDE_<FEATURE>` | unset                     | Swap one step's model without a deploy, e.g. `ANTHROPIC_MODEL_OVERRIDE_RECEIPT_EXTRACTION` |
+| `AI_ENABLED`                          | on (with keys)            | `false` turns every AI feature off                                                         |
+| `AI_DISABLED_FEATURES`                | none                      | Comma list, e.g. `receipt_extraction`                                                      |
+| `AI_DAILY_CALLS_PER_USER`             | `300`                     | Model calls per user per rolling 24h; `0` = unlimited                                      |
+| `AI_RESPONSE_CACHE_DISABLED`          | off                       | `1` skips the cache                                                                        |
+| `AI_ASSISTANT_ROLLOUT`                | `owner`                   | `owner` (admin role) or `all`                                                              |
+| `AI_DISABLED_TOOLS`                   | none                      | Comma list of assistant tool names                                                         |
+| `AI_ASSISTANT_DAILY_TURNS_PER_USER`   | `60`                      | User questions per rolling 24h; `0` = unlimited                                            |
+| `AI_DAILY_COST_USD_PER_USER`          | `1`                       | Assistant spend per user per rolling 24h (`assistant_chat` rows only); `0` = unlimited     |
+| `AI_ASSISTANT_TURN_TOKEN_CEILING`     | `60000`                   | Input + output tokens per turn                                                             |
+| `AI_ASSISTANT_RETENTION_DAYS`         | `90`                      | Conversation retention before the lazy sweep                                               |
 
 Per-path request rate limiting (`src/lib/server/rate-limit.ts`, 30/min/user) also covers `/api/ai/receipt-extraction` and `/api/ai/assistant`.
 
@@ -77,7 +78,7 @@ Per-path request rate limiting (`src/lib/server/rate-limit.ts`, 30/min/user) als
 - Receipt extraction chain (prices per 1M tokens in / out, checked 2026-12-20): `claude-sonnet-5-5` ($2 / $10), `gpt-5.5` ($5 / $30), `gemini-3.5-flash-lite` ($0.30 / $2.50), Llama 4 Scout on Groq ($0.11 / $0.34). A compressed receipt (≤1600px) is roughly 1–2k input tokens, so about **$0.01 per scan on Claude** and $0.001 on Gemini. Re-uploading the same image is a cache hit (no cost).
 - Claude and OpenAI are reasoning models: Claude runs with `effort: low` and no custom temperature, OpenAI with `reasoning_effort: low` (`none` when it has function tools, which gpt-5.4-mini requires) and `max_completion_tokens`; both get twice the route's output budget for thinking tokens.
 - Claude and OpenAI API data is not used for training by default, which suits receipts better than the Gemini free tier.
-- Assistant: Claude Sonnet 5.5, then `gpt-5.4-mini`, then `gemini-3.8-flash` (thinking level `medium`), 6 rounds max. A turn is typically 2–3 rounds: roughly **one cent** on Gemini, **3–5 cents** on Claude (estimate, no prompt caching sent yet). Caps stop runaway use.
+- Assistant: `gemini-3.8-flash` (thinking level `medium`), then Claude Sonnet 5.5, then `gpt-5.4-mini`, 6 rounds max. A turn is typically 2–3 rounds: roughly **one cent** on Gemini, **3–5 cents** on Claude (estimate, no prompt caching sent yet). Caps stop runaway use.
 - `ai_usage_events` stores tokens, estimated USD, latency, provider, model, prompt id/version, status, error code, fallback, cache hit. No prompt or reply text, no names.
 - Logs print one JSON line (`ai.<feature>.<status>`) with the same fields. Receipt summaries are never logged.
 - **Use a paid-tier Gemini key in production.** Free-tier data may be used by Google to improve products, and receipts contain names and account numbers.

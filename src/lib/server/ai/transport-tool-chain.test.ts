@@ -4,7 +4,7 @@ vi.mock("$lib/server/read-env", () => ({
   readEnv: (name: string) => process.env[name]?.trim() || undefined,
 }));
 
-import { AI_FEATURE_ROUTES } from "./features";
+import { AI_FEATURE_ROUTES, orderChain } from "./features";
 import type { ChatMessage, StreamDelta } from "./tool-messages";
 import {
   CREDIT_BREAKER_WINDOW_MS,
@@ -15,7 +15,12 @@ import {
   type TransportDeps,
 } from "./transport";
 
-const route = AI_FEATURE_ROUTES.assistant_chat;
+const defaultRoute = AI_FEATURE_ROUTES.assistant_chat;
+/** The order a later eval may flip to: Claude, OpenAI, Gemini. */
+const route = {
+  ...defaultRoute,
+  chain: orderChain(defaultRoute.chain, "anthropic,openai,gemini"),
+};
 
 const messages: ChatMessage[] = [
   { role: "user", parts: [{ type: "text", text: "Balance of loan 1?" }] },
@@ -150,6 +155,45 @@ describe("assistant provider chain", () => {
 
   afterEach(() => {
     process.env = { ...original };
+  });
+
+  it("answers from Gemini first with the default order, and Claude only when it fails", async () => {
+    const { fetchMock, deps } = setup();
+    fetchMock.mockImplementation(async (url: string) =>
+      new URL(url).host === "generativelanguage.googleapis.com"
+        ? failure(503)
+        : claudeCall(),
+    );
+
+    const result = await callModelWithTools(
+      request({ route: defaultRoute }),
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      provider: "anthropic",
+      fallbackUsed: true,
+    });
+    expect(
+      fetchMock.mock.calls
+        .map(hostOf)
+        .filter((host, i, all) => all.indexOf(host) === i),
+    ).toEqual(["generativelanguage.googleapis.com", "api.anthropic.com"]);
+  });
+
+  it("does not call Claude or OpenAI while Gemini answers", async () => {
+    const { fetchMock, deps } = setup();
+    fetchMock.mockResolvedValue(geminiAnswer());
+
+    const result = await callModelWithTools(
+      request({ route: defaultRoute }),
+      deps,
+    );
+
+    expect(result).toMatchObject({ provider: "gemini", fallbackUsed: false });
+    expect(fetchMock.mock.calls.map(hostOf)).toEqual([
+      "generativelanguage.googleapis.com",
+    ]);
   });
 
   it("answers from Claude first", async () => {

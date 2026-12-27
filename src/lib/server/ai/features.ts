@@ -76,7 +76,16 @@ export const AI_FEATURE_ROUTES: Record<AiFeature, AiFeatureRoute> = {
     deadlineMs: 55_000,
   },
   assistant_chat: {
+    // Gemini first until Claude and OpenAI pass the assistant evals (see
+    // `docs/architecture/ai-assistant.md`); they answer only when Gemini fails.
+    // `AI_ASSISTANT_PROVIDER_ORDER` reorders or trims this without a deploy of code.
     chain: [
+      {
+        provider: "gemini",
+        model: "gemini-3.8-flash",
+        // Promotional pricing through 2026-12-31; the table is an estimate only.
+        price: { inputPerM: 0.75, outputPerM: 3.75 },
+      },
       {
         provider: "anthropic",
         model: "claude-sonnet-5-5",
@@ -86,12 +95,6 @@ export const AI_FEATURE_ROUTES: Record<AiFeature, AiFeatureRoute> = {
         provider: "openai",
         model: "gpt-5.4-mini",
         price: { inputPerM: 0.75, outputPerM: 4.5 },
-      },
-      {
-        provider: "gemini",
-        model: "gemini-3.8-flash",
-        // Promotional pricing through 2026-12-31; the table is an estimate only.
-        price: { inputPerM: 0.75, outputPerM: 3.75 },
       },
     ],
     maxOutputTokens: 4096,
@@ -108,6 +111,30 @@ const ENV_MODEL_OVERRIDE: Partial<Record<AiFeature, string>> = {
   assistant_chat: "ASSISTANT_CHAT",
 };
 
+/** Env var that reorders or trims a feature's provider chain. */
+const ENV_PROVIDER_ORDER: Partial<Record<AiFeature, string>> = {
+  assistant_chat: "AI_ASSISTANT_PROVIDER_ORDER",
+};
+
+/**
+ * Applies a comma list such as `gemini,anthropic` to a chain: listed providers
+ * in that order, unlisted ones dropped, unknown names ignored. A list that
+ * names no provider of the chain leaves the default order alone.
+ */
+export function orderChain(
+  chain: ChainStep[],
+  list: string | undefined,
+): ChainStep[] {
+  const wanted = (list ?? "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter((name, index, all) => name && all.indexOf(name) === index);
+  const ordered = wanted.flatMap((name) =>
+    chain.filter((step) => step.provider === name),
+  );
+  return ordered.length > 0 ? ordered : chain;
+}
+
 /**
  * Route for one feature, with the optional `<PROVIDER>_MODEL_OVERRIDE_<FEATURE>`
  * env model overrides applied (for example `GEMINI_MODEL_OVERRIDE_ASSISTANT_CHAT`).
@@ -118,9 +145,13 @@ export function resolveFeatureRoute(feature: AiFeature): AiFeatureRoute {
   const route = AI_FEATURE_ROUTES[feature];
   const suffix = ENV_MODEL_OVERRIDE[feature];
   if (!suffix) return route;
+  const orderVar = ENV_PROVIDER_ORDER[feature];
   return {
     ...route,
-    chain: route.chain.map((step) => {
+    chain: orderChain(
+      route.chain,
+      orderVar ? process.env[orderVar] : undefined,
+    ).map((step) => {
       const override =
         process.env[
           `${step.provider.toUpperCase()}_MODEL_OVERRIDE_${suffix}`
