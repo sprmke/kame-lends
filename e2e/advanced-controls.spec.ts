@@ -32,8 +32,31 @@ let agentTokenId: string | undefined;
 
 // A failed run must not leave an active token behind: ten of them block new ones.
 test.afterEach(async ({ request }) => {
-  if (agentTokenId) await request.delete(`/api/agent/tokens/${agentTokenId}`);
+  const id = agentTokenId;
   agentTokenId = undefined;
+  if (!id) return;
+  const status = (await request.delete(`/api/agent/tokens/${id}`)).status();
+  expect([200, 404], "agent token cleanup").toContain(status);
+});
+
+test("settings agent access keeps the form when the answer is cut off", async ({
+  page,
+}) => {
+  await page.route("**/api/agent/tokens", (route) =>
+    route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: '{"id":',
+    }),
+  );
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const card = page.locator("#settings-agents");
+  await card.getByRole("button", { name: "Add" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Cut off");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("The answer was cut off.")).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Cut off");
 });
 
 test("settings agent access creates a token, shows it once and revokes it", async ({

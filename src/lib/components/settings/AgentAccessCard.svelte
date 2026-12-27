@@ -74,8 +74,9 @@
 
 	async function send(url: string, init: RequestInit, alsoFine?: number) {
 		const response = await fetch(url, init);
-		const body = await response.json().catch(() => ({}));
+		const body = await response.json().catch(() => null);
 		if (!response.ok && response.status !== alsoFine) throw new Error(body?.error || 'Something went wrong');
+		if (response.ok && !body) throw new Error('The answer was cut off. Reload to check your tokens.');
 		return body;
 	}
 
