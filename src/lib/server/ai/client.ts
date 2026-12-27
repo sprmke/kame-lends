@@ -19,6 +19,7 @@ import {
   estimateCostUsd,
   resolveFeatureRoute,
   type AiFeature,
+  type AiFeatureRoute,
   type AiProvider,
 } from "./features";
 import type { PromptDefinition } from "./prompt";
@@ -83,7 +84,7 @@ async function assertWithinDailyCap(userId: string): Promise<void> {
 async function assertWithinDailyCost(
   userId: string,
   feature: AiFeature,
-  route: ReturnType<typeof resolveFeatureRoute>,
+  route: AiFeatureRoute,
 ): Promise<void> {
   const limit = getDailyCostLimitUsd();
   if (limit === 0) return;

@@ -45,8 +45,8 @@ const BASE_BACKOFF_MS = 400;
 const MAX_BACKOFF_MS = 4_000;
 /**
  * Claude and OpenAI request shapes are model-specific, so a 4xx from them (bad
- * request, retired model) moves on to the next provider. Gemini and Groq are
- * the last resorts: a 4xx there means the input itself is wrong.
+ * request, retired model) moves on to the next provider. Gemini and Groq stop
+ * the chain on a 4xx, except a 404.
  */
 export const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
 /**

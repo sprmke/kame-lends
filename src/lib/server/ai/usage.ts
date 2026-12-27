@@ -77,7 +77,7 @@ export async function countAssistantTurns(userId: string): Promise<number> {
 /**
  * Estimated USD one feature cost this user in the last 24h (cache hits count
  * as 0). Each feature has its own pool, so receipt scans do not use up the
- * assistant's daily limit and the other way round. Defaults to the assistant.
+ * assistant's daily limit and the other way round.
  */
 export async function getDailyCostUsd(
   userId: string,
