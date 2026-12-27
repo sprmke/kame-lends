@@ -11,6 +11,7 @@ import {
   requiresApiSession,
   requiresOriginCheck,
 } from "$lib/server/api-access";
+import { runAgentOperation, signInAgent } from "$lib/server/agent-access/guard";
 import { warnMissingProductionEnv } from "$lib/server/env-production";
 import {
   isRateLimitedApiPath,
@@ -45,6 +46,12 @@ function rootCauseMessage(error: unknown): string {
 
 /** One session lookup per request instead of hooks + layout + page each calling auth(). */
 const resolveSession: Handle = async ({ event, resolve }) => {
+  const agent = await signInAgent(event);
+  if (agent === "refused") {
+    return json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (agent === "ok") return resolve(event);
+
   try {
     event.locals.session = (await event.locals.auth?.()) ?? null;
   } catch (error) {
@@ -93,7 +100,12 @@ const apiGuardAndHeaders: Handle = async ({ event, resolve }) => {
     if (requiresApiSession(pathname) && !event.locals.session?.user?.id) {
       return json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (requiresOriginCheck(method, pathname) && !isSameOriginRequest(event)) {
+    // An agent token is not a cookie, so another site cannot make the browser send it.
+    if (
+      !event.locals.agent &&
+      requiresOriginCheck(method, pathname) &&
+      !isSameOriginRequest(event)
+    ) {
       return json({ error: "Forbidden" }, { status: 403 });
     }
     if (isRateLimitedApiPath(pathname)) {
@@ -116,7 +128,11 @@ const apiGuardAndHeaders: Handle = async ({ event, resolve }) => {
   }
 
   const startedAt = performance.now();
-  const response = await resolve(event);
+  const response = event.locals.agent
+    ? await runAgentOperation(event, event.locals.agent, async () =>
+        resolve(event),
+      )
+    : await resolve(event);
   const durationMs = performance.now() - startedAt;
   applySecurityHeaders(response.headers);
   response.headers.set("Server-Timing", `app;dur=${durationMs.toFixed(1)}`);

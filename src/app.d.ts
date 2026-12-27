@@ -1,4 +1,5 @@
 import type { Session as AuthSession } from "@auth/core/types";
+import type { AgentScopes } from "$lib/agent-access";
 
 declare global {
   namespace App {
@@ -6,6 +7,8 @@ declare global {
       auth(): Promise<AuthSession | null>;
       /** Resolved once per request in hooks.server.ts. */
       session: AuthSession | null;
+      /** Set only when an agent token made this API request. */
+      agent?: { tokenId: string; scopes: AgentScopes };
     }
     interface Session {
       user?: {
