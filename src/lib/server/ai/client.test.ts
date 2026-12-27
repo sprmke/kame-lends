@@ -6,6 +6,7 @@ vi.mock("$lib/server/read-env", () => ({
 }));
 vi.mock("./usage", () => ({
   countRecentCalls: vi.fn(async () => 0),
+  getDailyCostUsd: vi.fn(async () => 0),
   recordAiUsage: vi.fn(async () => {}),
 }));
 vi.mock("./cache", async () => {
@@ -26,7 +27,7 @@ import {
 } from "./client";
 import { AiGatewayError } from "./errors";
 import { definePrompt } from "./prompt";
-import { countRecentCalls, recordAiUsage } from "./usage";
+import { countRecentCalls, getDailyCostUsd, recordAiUsage } from "./usage";
 import { getCachedResult, setCachedResult } from "./cache";
 import {
   callModel as callModelOverHttp,
@@ -452,6 +453,96 @@ describe("generateStructured", () => {
       generateStructured(options(), { callModel }),
     ).rejects.toMatchObject({ code: "quota_exceeded" });
     expect(callModel).not.toHaveBeenCalled();
+  });
+});
+
+describe("generateStructured daily cost budget", () => {
+  const original = { ...process.env };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    for (const key of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"])
+      delete process.env[key];
+    delete process.env.AI_DAILY_COST_USD_PER_USER;
+    process.env.ANTHROPIC_API_KEY = "ant-key";
+    process.env.GEMINI_API_KEY = "key";
+  });
+
+  afterEach(() => {
+    process.env = { ...original };
+  });
+
+  const okModel = () =>
+    vi.fn().mockResolvedValue(reply('{"amount": 5}', "anthropic"));
+
+  it.each([
+    ["under", 0.99],
+    ["well under", 0],
+  ])("runs the scan when spend is %s the budget", async (_name, spent) => {
+    vi.mocked(getDailyCostUsd).mockResolvedValueOnce(spent);
+    const callModel = okModel();
+
+    await expect(
+      generateStructured(options(), { callModel }),
+    ).resolves.toMatchObject({ data: { amount: 5 } });
+    expect(getDailyCostUsd).toHaveBeenCalledWith(
+      "user-1",
+      "receipt_extraction",
+    );
+    expect(callModel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["at", 1],
+    ["over", 2.5],
+  ])("blocks the scan when spend is %s the budget", async (_name, spent) => {
+    vi.mocked(getDailyCostUsd).mockResolvedValueOnce(spent);
+    const callModel = okModel();
+
+    await expect(
+      generateStructured(options(), { callModel }),
+    ).rejects.toMatchObject({ code: "quota_exceeded" });
+    expect(callModel).not.toHaveBeenCalled();
+  });
+
+  it("uses the configured budget", async () => {
+    process.env.AI_DAILY_COST_USD_PER_USER = "5";
+    vi.mocked(getDailyCostUsd).mockResolvedValueOnce(4);
+
+    await expect(
+      generateStructured(options(), { callModel: okModel() }),
+    ).resolves.toMatchObject({ data: { amount: 5 } });
+  });
+
+  it("treats 0 as unlimited and skips the lookup", async () => {
+    process.env.AI_DAILY_COST_USD_PER_USER = "0";
+
+    await generateStructured(options(), { callModel: okModel() });
+
+    expect(getDailyCostUsd).not.toHaveBeenCalled();
+  });
+
+  it("does not meter a chain with no paid provider", async () => {
+    delete process.env.ANTHROPIC_API_KEY;
+    vi.mocked(getDailyCostUsd).mockResolvedValue(99);
+
+    await generateStructured(options(), {
+      callModel: vi.fn().mockResolvedValue(reply('{"amount": 5}')),
+    });
+
+    expect(getDailyCostUsd).not.toHaveBeenCalled();
+  });
+
+  it("does not charge a cached scan", async () => {
+    vi.mocked(getCachedResult).mockResolvedValueOnce({ amount: 7 });
+    vi.mocked(getDailyCostUsd).mockResolvedValue(99);
+
+    await expect(
+      generateStructured(options({ cacheInput: ["img"] }), {
+        callModel: vi.fn(),
+      }),
+    ).resolves.toMatchObject({ cacheHit: true });
+    expect(getDailyCostUsd).not.toHaveBeenCalled();
   });
 });
 

@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { buildCacheKey, getCachedResult, setCachedResult } from "./cache";
 import {
   getDailyCallLimit,
+  getDailyCostLimitUsd,
   getDisabledFeatures,
   getConfiguredProviders,
   isAiConfigured,
@@ -22,12 +23,13 @@ import {
 } from "./features";
 import type { PromptDefinition } from "./prompt";
 import {
+  PAID_PROVIDERS,
   callModel,
   type AiPart,
   type TransportResult,
   type TransportUsage,
 } from "./transport";
-import { countRecentCalls, recordAiUsage } from "./usage";
+import { countRecentCalls, getDailyCostUsd, recordAiUsage } from "./usage";
 
 export interface GenerateStructuredOptions<Ctx, T> {
   feature: AiFeature;
@@ -75,6 +77,24 @@ async function assertWithinDailyCap(userId: string): Promise<void> {
   if (limit === 0) return;
   if ((await countRecentCalls(userId)) >= limit) {
     throw new AiGatewayError("quota_exceeded", "Daily AI call limit reached");
+  }
+}
+
+async function assertWithinDailyCost(
+  userId: string,
+  feature: AiFeature,
+  route: ReturnType<typeof resolveFeatureRoute>,
+): Promise<void> {
+  const limit = getDailyCostLimitUsd();
+  if (limit === 0) return;
+  const configured = new Set(getConfiguredProviders());
+  const paid = route.chain.some(
+    (step) =>
+      PAID_PROVIDERS.has(step.provider) && configured.has(step.provider),
+  );
+  if (!paid) return;
+  if ((await getDailyCostUsd(userId, feature)) >= limit) {
+    throw new AiGatewayError("quota_exceeded", "Daily AI cost limit reached");
   }
 }
 
@@ -167,6 +187,7 @@ export async function generateStructured<Ctx, T>(
   }
 
   await assertWithinDailyCap(userId);
+  await assertWithinDailyCost(userId, feature, route);
 
   const system = prompt.build(options.promptContext);
   const startedAt = Date.now();

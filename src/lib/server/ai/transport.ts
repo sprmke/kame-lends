@@ -48,7 +48,7 @@ const MAX_BACKOFF_MS = 4_000;
  * request, retired model) moves on to the next provider. Gemini and Groq are
  * the last resorts: a 4xx there means the input itself is wrong.
  */
-const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
+export const PAID_PROVIDERS = new Set<AiProvider>(["anthropic", "openai"]);
 /**
  * Time each later provider keeps when an earlier one is slow: the 5 s slot it
  * needs to answer plus 1 s margin (an attempt is refused under 1 s left).
@@ -477,8 +477,8 @@ function planFor(
 /**
  * Tries the route's chain in order. A provider that returns a credit or quota
  * error is skipped for `CREDIT_BREAKER_WINDOW_MS`. Any failure moves on to the
- * next provider, except a Gemini or Groq 4xx, which stops the chain. One
- * deadline covers every provider.
+ * next provider, except a Gemini or Groq 4xx other than 404 (a retired model),
+ * which stops the chain. One deadline covers every provider.
  */
 export async function callModel(
   request: TransportRequest,
@@ -547,7 +547,13 @@ export async function callModel(
       if (error.kind === "credits") {
         breakerOpenUntil.set(provider, deps.now() + CREDIT_BREAKER_WINDOW_MS);
       }
-      if (error.kind === "bad_request" && !PAID_PROVIDERS.has(provider)) break;
+      if (
+        error.kind === "bad_request" &&
+        error.status !== 404 &&
+        !PAID_PROVIDERS.has(provider)
+      ) {
+        break;
+      }
     }
   }
 

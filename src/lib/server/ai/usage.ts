@@ -75,11 +75,14 @@ export async function countAssistantTurns(userId: string): Promise<number> {
 }
 
 /**
- * Estimated USD the assistant cost this user in the last 24h (cache hits count
- * as 0). Only `assistant_chat` rows count: receipt scans are billed to other
- * budgets and must not use up the assistant's daily limit.
+ * Estimated USD one feature cost this user in the last 24h (cache hits count
+ * as 0). Each feature has its own pool, so receipt scans do not use up the
+ * assistant's daily limit and the other way round. Defaults to the assistant.
  */
-export async function getDailyCostUsd(userId: string): Promise<number> {
+export async function getDailyCostUsd(
+  userId: string,
+  feature: AiFeature = "assistant_chat",
+): Promise<number> {
   try {
     const [row] = await db
       .select({
@@ -89,7 +92,7 @@ export async function getDailyCostUsd(userId: string): Promise<number> {
       .where(
         and(
           eq(aiUsageEvents.userId, userId),
-          eq(aiUsageEvents.feature, "assistant_chat"),
+          eq(aiUsageEvents.feature, feature),
           gte(aiUsageEvents.createdAt, new Date(Date.now() - DAY_MS)),
         ),
       );
