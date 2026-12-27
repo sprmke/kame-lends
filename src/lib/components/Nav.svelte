@@ -51,10 +51,10 @@
 	let pendingDockHref = $state<string | null>(null);
 
 	const caps = $derived(navCapabilities ?? DEFAULT_NAV_CAPABILITIES);
-	const ai = useAiStatus();
+	const ai = $derived(user ? useAiStatus() : null);
 	const nav = $derived.by(() => {
 		const built = buildAppNav(caps, reviewBadgeCount);
-		if (ai.assistantChat) return built;
+		if (ai?.assistantChat) return built;
 		const keep = (item: { id: string }) => item.id !== 'assistant';
 		return {
 			primaryTabs: built.primaryTabs,
