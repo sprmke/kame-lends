@@ -14,7 +14,7 @@ import { isAfterDueDate, toDateKey, todayKey } from "$lib/dates/business-date";
 
 export const DEBT_AMOUNT_TOLERANCE = 0;
 
-function derivePeriodStatus(
+export function derivePeriodStatus(
   paidTotal: number,
   expectedInstallment: number,
   dueDate: Date | string,

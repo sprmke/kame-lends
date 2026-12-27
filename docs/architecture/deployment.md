@@ -11,10 +11,10 @@ push / merge → main
   → deploy (Vercel production via the deployments API)
 ```
 
-| Workflow                                                     | Trigger                          | Role                                                    |
-| ------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------- |
-| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | PRs + non-`main` pushes          | Typecheck, format, lint, tests, build, commitlint (PRs) |
-| [`.github/workflows/cd.yml`](../../.github/workflows/cd.yml) | Push to `main` + manual dispatch | Same quality gate → migrate → Vercel prod               |
+| Workflow                                                     | Trigger                                    | Role                                                    |
+| ------------------------------------------------------------ | ------------------------------------------ | ------------------------------------------------------- |
+| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | PRs + non-`main` pushes                    | Typecheck, format, lint, tests, build, commitlint (PRs) |
+| [`.github/workflows/cd.yml`](../../.github/workflows/cd.yml) | Push to `main` + manual dispatch on `main` | Same quality gate → migrate → Vercel prod               |
 
 ### Quality gate (CI and CD)
 
