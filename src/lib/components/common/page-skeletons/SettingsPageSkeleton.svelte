@@ -17,7 +17,7 @@
 	</section>
 
 	<nav class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0" aria-hidden="true">
-		{#each Array.from({ length: 4 }) as _, index (index)}
+		{#each Array.from({ length: 5 }) as _, index (index)}
 			<Skeleton class="h-9 w-24 shrink-0 rounded-full" />
 		{/each}
 	</nav>

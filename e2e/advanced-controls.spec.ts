@@ -28,6 +28,175 @@ test("settings page renders maintenance controls", async ({ page }) => {
   ).toBeVisible();
 });
 
+let agentTokenId: string | undefined;
+
+// A failed run must not leave an active token behind: ten of them block new ones.
+test.afterEach(async ({ request }) => {
+  const id = agentTokenId;
+  agentTokenId = undefined;
+  if (!id) return;
+  const status = (await request.delete(`/api/agent/tokens/${id}`)).status();
+  expect([200, 404], "agent token cleanup").toContain(status);
+});
+
+test("settings agent access keeps the form when the answer is cut off", async ({
+  page,
+}) => {
+  await page.route("**/api/agent/tokens", (route) =>
+    route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: '{"id":',
+    }),
+  );
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const card = page.locator("#settings-agents");
+  await card.getByRole("button", { name: "Add agent token" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Cut off");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("The answer was cut off.")).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Cut off");
+});
+
+test("settings agent access creates a token, shows it once and revokes it", async ({
+  page,
+  context,
+  request,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const name = `Agent ${Date.now()}`;
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const add = page
+    .locator("#settings-agents")
+    .getByRole("button", { name: "Add agent token" });
+
+  await add.click();
+  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+  const card = page.locator("#settings-agents");
+  await expect(card).toContainText("Can read your loans");
+  await expect(card).not.toContainText("delete");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(add).toBeFocused();
+
+  await add.click();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await card.locator("#agent-token-scopes").click();
+  await page.getByRole("option", { name: "Read and write" }).click();
+  await expect(card).toContainText("Can read, add, change and delete");
+  const created = page.waitForResponse("**/api/agent/tokens");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  agentTokenId = ((await (await created).json()) as { id: string }).id;
+  const panel = page.getByRole("group", { name: /Copy your token now/ });
+  await expect(panel).toBeFocused();
+  await expect(panel).toContainText("can read, add, change and delete");
+  await expect(card.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Copy" }).click();
+  const token = await page.evaluate(() => navigator.clipboard.readText());
+  expect(token).toMatch(/^kame_agt_[\w-]{43}$/);
+  await expect(panel).toContainText(token);
+  const manifest = () =>
+    request.get("/api/agent/manifest", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  expect((await manifest()).status()).toBe(200);
+
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(add).toBeFocused();
+  await expect(page.locator("body")).not.toContainText(token);
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("body")).not.toContainText(token);
+  await page.getByRole("button", { name: `Revoke ${name}` }).click();
+  await page
+    .getByRole("dialog", { name: "Revoke token" })
+    .getByRole("button", { name: "Revoke" })
+    .click();
+  await expect(page.getByText(name)).toHaveCount(0);
+  await expect(add).toBeFocused();
+  expect((await manifest()).status()).toBe(401);
+});
+
+test("settings agent access drops a token that another tab revoked", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const name = `Agent ${Date.now()}`;
+  const created = await request.post("/api/agent/tokens", {
+    data: { name, scopes: "read", expiresInDays: 30 },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id } = (await created.json()) as { id: string };
+  agentTokenId = id;
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  const revoke = page.getByRole("button", { name: `Revoke ${name}` });
+  await expect(revoke).toBeVisible();
+  expect((await request.delete(`/api/agent/tokens/${id}`)).ok()).toBeTruthy();
+
+  // The request fails after the sheet closes: the error shows and the token can be revoked again.
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  let fail = () => {};
+  const closed = new Promise<void>((resolve) => (fail = resolve));
+  const url = `**/api/agent/tokens/${id}`;
+  await page.route(url, async (route) => {
+    await closed;
+    await route.fulfill({ status: 500, json: { error: "Try again" } });
+  });
+  await revoke.click();
+  await sheet.getByRole("button", { name: "Revoke" }).click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  fail();
+  await expect(page.getByText("Try again")).toBeVisible();
+  await page.unroute(url);
+
+  await revoke.click();
+  await expect(sheet).toContainText(name);
+  await sheet.getByRole("button", { name: "Revoke" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(revoke).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add agent token" }),
+  ).toBeFocused();
+});
+
+test("settings agent access keeps the focus when the sheet closes before a revoke ends", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const name = `Agent ${Date.now()}`;
+  const created = await request.post("/api/agent/tokens", {
+    data: { name, scopes: "read", expiresInDays: 30 },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id } = (await created.json()) as { id: string };
+  agentTokenId = id;
+  await gotoApp(page, "/settings");
+  await page.waitForLoadState("networkidle");
+  let finish = () => {};
+  const closed = new Promise<void>((resolve) => (finish = resolve));
+  await page.route(`**/api/agent/tokens/${id}`, async (route) => {
+    await closed;
+    await route.continue();
+  });
+  const revoke = page.getByRole("button", { name: `Revoke ${name}` });
+  await revoke.click();
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  await sheet.getByRole("button", { name: "Revoke" }).click();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  finish();
+  await expect(revoke).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add agent token" }),
+  ).toBeFocused();
+});
+
 test("settings email notification preferences save", async ({
   page,
   request,
