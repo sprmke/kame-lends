@@ -168,6 +168,11 @@ function floatEnv(name: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
+/** Per-user daily AI spend budget in USD for one feature; 0 means unlimited. */
+export function getDailyCostLimitUsd(): number {
+  return floatEnv("AI_DAILY_COST_USD_PER_USER", 1);
+}
+
 export function getAssistantLimits(): AssistantLimits {
   return {
     maxRounds: intEnv("AI_ASSISTANT_MAX_ROUNDS", 6, 1),
@@ -175,7 +180,7 @@ export function getAssistantLimits(): AssistantLimits {
     deadlineMs: intEnv("AI_ASSISTANT_DEADLINE_MS", 50_000, 5_000),
     tokenCeiling: intEnv("AI_ASSISTANT_TURN_TOKEN_CEILING", 60_000, 2_000),
     dailyTurns: intEnv("AI_ASSISTANT_DAILY_TURNS_PER_USER", 60, 0),
-    dailyCostUsd: floatEnv("AI_DAILY_COST_USD_PER_USER", 1),
+    dailyCostUsd: getDailyCostLimitUsd(),
     retentionDays: intEnv("AI_ASSISTANT_RETENTION_DAYS", 90, 1),
     maxOutputChars: intEnv("AI_ASSISTANT_MAX_OUTPUT_CHARS", 16_000, 1_000),
   };

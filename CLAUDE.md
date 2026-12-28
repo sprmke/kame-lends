@@ -68,6 +68,8 @@ See `.cursor/rules/ai-usage.mdc`: one task per chat, no subagent swarms, prefer 
 
 Canonical: `.agent/skills/<name>/SKILL.md` (symlinked to `.claude/skills/`). Invoke `loan-domain`, `sveltekit-conventions`, `drizzle-neon`, `auth-js-sveltekit`, `overlay-performance`, `mobile-responsive`, `pwa`, `ai-platform` for domain work.
 
+Prove UI and flow changes with skill `verify-kame-lends`: it launches this worktree on local seed data, signs in with the local test account, drives the app and captures screenshots.
+
 ## Don'ts
 
 - Next.js patterns in `src/` (use SvelteKit).

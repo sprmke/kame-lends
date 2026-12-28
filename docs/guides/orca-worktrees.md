@@ -51,3 +51,5 @@ local port; the login check accepts any loopback port.
 2. Open the printed URL, go to `/signin`, click **Use local test account**.
 3. The dashboard loads with the seeded E2E loan and investor.
 4. `bun run ui` in a second worktree gets a different port and reuses the same DB.
+
+Agents: skill `verify-kame-lends` (`.agent/skills/verify-kame-lends/control.mjs`) does these steps from a CLI.

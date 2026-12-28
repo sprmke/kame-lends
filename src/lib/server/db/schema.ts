@@ -15,11 +15,13 @@ import {
   uniqueIndex,
   uuid,
   smallint,
+  check,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import type { AdapterAccount } from "@auth/core/adapters";
 import type { ReceiptExtractedData } from "$lib/receipt-extraction-types";
 import type { PaymentReceipt } from "$lib/payment-receipts";
+import type { AgentScopes } from "$lib/agent-access";
 
 // Enums
 export const userRoleEnum = pgEnum("user_role", [
@@ -1872,6 +1874,61 @@ export const aiToolCalls = pgTable(
   (table) => ({
     toolCreatedIdx: index("ai_tool_calls_tool_created_idx").on(
       table.tool,
+      table.createdAt,
+    ),
+  }),
+);
+
+/** A user's own API tokens for their agents. Only the hash is stored. */
+export const agentTokens = pgTable(
+  "agent_tokens",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    tokenPrefix: text("token_prefix").notNull(),
+    scopes: text("scopes").$type<AgentScopes>().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    tokenHashUnique: uniqueIndex("agent_tokens_token_hash_unique").on(
+      table.tokenHash,
+    ),
+    userIdIdx: index("agent_tokens_user_id_idx").on(table.userId),
+    scopesCheck: check(
+      "agent_tokens_scopes_check",
+      sql`${table.scopes} IN ('read', 'read write')`,
+    ),
+  }),
+);
+
+/** One row per write a token attempted. Path only: no query string, no body. */
+export const agentWriteEvents = pgTable(
+  "agent_write_events",
+  {
+    id: serial("id").primaryKey(),
+    tokenId: uuid("token_id")
+      .notNull()
+      .references(() => agentTokens.id, { onDelete: "cascade" }),
+    operation: text("operation").notNull(),
+    path: text("path").notNull(),
+    /** Null when the request never finished. */
+    status: integer("status"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    tokenCreatedIdx: index("agent_write_events_token_created_idx").on(
+      table.tokenId,
       table.createdAt,
     ),
   }),
