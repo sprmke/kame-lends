@@ -173,6 +173,31 @@ describe("transport.callModel", () => {
     );
   });
 
+  it("rotates only the free keys and tries the paid key last", async () => {
+    process.env.GEMINI_API_KEYS = "free-a,free-b";
+    process.env.GEMINI_API_KEY = "paid";
+    const ok = vi.fn().mockResolvedValue(geminiOk("{}"));
+    for (let i = 0; i < 4; i += 1) await callModel(request, makeDeps(ok));
+    const firstKeys = ok.mock.calls.map(
+      (call) => call[1].headers["x-goog-api-key"],
+    );
+    expect(firstKeys).toEqual(["free-a", "free-b", "free-a", "free-b"]);
+
+    const limited = vi
+      .fn()
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValue(geminiOk("{}"));
+    await callModel(request, makeDeps(limited));
+    const tried = limited.mock.calls.map(
+      (call) => call[1].headers["x-goog-api-key"],
+    );
+    expect(tried.at(-1)).toBe("paid");
+    expect(tried.indexOf("paid")).toBe(tried.length - 1);
+  });
+
   it("falls back to Groq when every Gemini attempt fails", async () => {
     process.env.GEMINI_API_KEY = "gem-key";
     process.env.GROQ_API_KEY = "groq-key";

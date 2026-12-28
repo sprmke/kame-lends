@@ -31,13 +31,22 @@ function isTruthy(value: string | undefined): boolean {
   return value !== undefined && /^(1|true|on|yes)$/i.test(value);
 }
 
-export function getGeminiApiKeys(): string[] {
-  const pool = (readEnv("GEMINI_API_KEYS") ?? "")
+function getGeminiKeyPool(): string[] {
+  return (readEnv("GEMINI_API_KEYS") ?? "")
     .split(",")
     .map((key) => key.trim())
     .filter(Boolean);
+}
+
+/** The paid key, unless it is already one of the free pool keys. */
+export function getGeminiPaidApiKey(): string | null {
   const paid = readEnv("GEMINI_API_KEY")?.trim();
-  return paid && !pool.includes(paid) ? [...pool, paid] : pool;
+  return paid && !getGeminiKeyPool().includes(paid) ? paid : null;
+}
+
+export function getGeminiApiKeys(): string[] {
+  const paid = getGeminiPaidApiKey();
+  return paid ? [...getGeminiKeyPool(), paid] : getGeminiKeyPool();
 }
 
 export function getGroqApiKey(): string | null {

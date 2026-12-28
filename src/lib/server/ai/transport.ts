@@ -10,6 +10,7 @@ import { AttemptError, toNumber, type FailureKind } from "./attempt-error";
 import {
   getAnthropicApiKey,
   getGeminiApiKeys,
+  getGeminiPaidApiKey,
   getGroqApiKey,
   getOpenAiApiKey,
 } from "./config";
@@ -201,6 +202,19 @@ function nextKeyStartIndex(provider: AiProvider, keyCount: number): number {
   return start;
 }
 
+/** Keys in try order: the free keys rotated, then the paid Gemini key last. */
+function keyOrder(provider: AiProvider, keys: string[]): string[] {
+  const paid = provider === "gemini" ? getGeminiPaidApiKey() : null;
+  const rotating = paid && keys.at(-1) === paid ? keys.slice(0, -1) : keys;
+  if (rotating.length === 0) return keys;
+  const start = nextKeyStartIndex(provider, rotating.length);
+  return [
+    ...rotating.slice(start),
+    ...rotating.slice(0, start),
+    ...keys.slice(rotating.length),
+  ];
+}
+
 export interface HttpCall {
   url: string;
   headers: Record<string, string>;
@@ -257,12 +271,12 @@ async function withRetries<T>(
   },
   deps: TransportDeps,
 ): Promise<T> {
-  const start = nextKeyStartIndex(provider, keys.length);
+  const ordered = keyOrder(provider, keys);
   const attempts = ATTEMPTS_PER_KEY[provider];
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
-    const key = keys[(start + k) % keys.length];
+    const key = ordered[k];
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const remaining = options.deadline - deps.now();
       if (remaining <= 1_000) throw new AttemptError("timeout");
@@ -733,11 +747,11 @@ export async function callModelWithTools(
   }
   const startedAt = deps.now();
   const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
-  const start = nextKeyStartIndex("gemini", keys.length);
+  const ordered = keyOrder("gemini", keys);
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
-    const key = keys[(start + k) % keys.length];
+    const key = ordered[k];
     for (let attempt = 0; attempt < ATTEMPTS_PER_KEY.gemini; attempt += 1) {
       const remaining = deadline - deps.now();
       if (remaining <= 1_000) throw new AttemptError("timeout");
@@ -833,11 +847,11 @@ export async function streamModelWithTools(
   }
   const startedAt = deps.now();
   const deadline = startedAt + (request.deadlineMs ?? request.route.deadlineMs);
-  const start = nextKeyStartIndex("gemini", keys.length);
+  const ordered = keyOrder("gemini", keys);
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
-    const key = keys[(start + k) % keys.length];
+    const key = ordered[k];
     if (request.signal?.aborted) {
       throw new AiGatewayError("aborted", "aborted");
     }

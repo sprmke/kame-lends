@@ -4,6 +4,7 @@ const keys = vi.hoisted(() => ({ value: ["k1", "k2"] as string[] }));
 
 vi.mock("./config", () => ({
   getGeminiApiKeys: () => keys.value,
+  getGeminiPaidApiKey: () => null,
   getGroqApiKey: () => null,
 }));
 
