@@ -207,8 +207,8 @@ describe("Gemini keys", () => {
     expect(getGeminiApiKeys()).toEqual(["free-a", "free-b", "paid"]);
   });
 
-  it("does not repeat a paid key that is already in the pool", () => {
-    process.env.GEMINI_API_KEYS = "free-a,paid";
+  it("moves a paid key that is also in the pool to the end, once", () => {
+    process.env.GEMINI_API_KEYS = "paid,free-a";
     process.env.GEMINI_API_KEY = "paid";
     expect(getGeminiApiKeys()).toEqual(["free-a", "paid"]);
   });

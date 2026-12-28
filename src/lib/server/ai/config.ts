@@ -38,15 +38,15 @@ function getGeminiKeyPool(): string[] {
     .filter(Boolean);
 }
 
-/** The paid key, unless it is already one of the free pool keys. */
 export function getGeminiPaidApiKey(): string | null {
-  const paid = readEnv("GEMINI_API_KEY")?.trim();
-  return paid && !getGeminiKeyPool().includes(paid) ? paid : null;
+  return readEnv("GEMINI_API_KEY")?.trim() || null;
 }
 
+/** Free pool keys first, then the paid key once, last. */
 export function getGeminiApiKeys(): string[] {
   const paid = getGeminiPaidApiKey();
-  return paid ? [...getGeminiKeyPool(), paid] : getGeminiKeyPool();
+  const pool = getGeminiKeyPool().filter((key) => key !== paid);
+  return paid ? [...pool, paid] : pool;
 }
 
 export function getGroqApiKey(): string | null {

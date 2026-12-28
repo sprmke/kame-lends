@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const keys = vi.hoisted(() => ({ value: ["k1", "k2"] as string[] }));
+const keys = vi.hoisted(() => ({
+  value: ["k1", "k2"] as string[],
+  paid: null as string | null,
+}));
 
 vi.mock("./config", () => ({
   getGeminiApiKeys: () => keys.value,
-  getGeminiPaidApiKey: () => null,
+  getGeminiPaidApiKey: () => keys.paid,
   getGroqApiKey: () => null,
 }));
 
@@ -86,6 +89,7 @@ function toolReply() {
 
 beforeEach(() => {
   keys.value = ["k1", "k2"];
+  keys.paid = null;
   resetKeyRotationForTests();
 });
 
@@ -153,6 +157,25 @@ describe("callModelWithTools", () => {
     const result = await callModelWithTools(toolRequest(), deps(fetchMock));
     expect(result.parts.length).toBe(2);
     expect(urls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("starts every call on a free key and tries the paid key last", async () => {
+    keys.value = ["k1", "k2", "paid"];
+    keys.paid = "paid";
+    const used: string[] = [];
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        used.push((init?.headers as Record<string, string>)["x-goog-api-key"]);
+        if (used.length >= 5) {
+          return new Response(JSON.stringify(toolReply()), { status: 200 });
+        }
+        return new Response("rate limited", { status: 429 });
+      },
+    ) as unknown as typeof fetch;
+
+    await callModelWithTools(toolRequest(), deps(fetchMock)).catch(() => {});
+    await callModelWithTools(toolRequest(), deps(fetchMock));
+    expect(used).toEqual(["k1", "k2", "paid", "paid", "k2"]);
   });
 
   it("rotates on an auth failure and then succeeds", async () => {

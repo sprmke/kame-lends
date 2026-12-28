@@ -294,6 +294,7 @@ async function withRetries<T>(
         if (lastError.usage) options.onWastedUsage?.(lastError.usage);
         if (lastError.kind === "bad_request") throw lastError;
         if (!lastError.retryable) break;
+        if (lastError.kind === "rate_limited" && k < keys.length - 1) break;
         if (attempt < attempts - 1) {
           await deps.sleep(
             backoffDelayMs(attempt, lastError.retryAfter, deps.random),
@@ -785,6 +786,7 @@ export async function callModelWithTools(
         }
         if (lastError.kind === "auth" || lastError.kind === "empty") break;
         if (!lastError.retryable) break;
+        if (lastError.kind === "rate_limited" && k < keys.length - 1) break;
         if (attempt < ATTEMPTS_PER_KEY.gemini - 1) {
           await deps.sleep(
             backoffDelayMs(attempt, lastError.retryAfter, deps.random),

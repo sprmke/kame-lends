@@ -187,15 +187,27 @@ describe("transport.callModel", () => {
       .fn()
       .mockResolvedValueOnce(httpError(429))
       .mockResolvedValueOnce(httpError(429))
-      .mockResolvedValueOnce(httpError(429))
-      .mockResolvedValueOnce(httpError(429))
       .mockResolvedValue(geminiOk("{}"));
     await callModel(request, makeDeps(limited));
     const tried = limited.mock.calls.map(
       (call) => call[1].headers["x-goog-api-key"],
     );
-    expect(tried.at(-1)).toBe("paid");
-    expect(tried.indexOf("paid")).toBe(tried.length - 1);
+    expect(tried).toEqual(["free-a", "free-b", "paid"]);
+  });
+
+  it("moves to the next key on a 429 without waiting", async () => {
+    process.env.GEMINI_API_KEYS = "free-a";
+    process.env.GEMINI_API_KEY = "paid";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValue(geminiOk("{}"));
+    const testDeps = makeDeps(fetchMock);
+
+    await callModel(request, testDeps);
+
+    expect(fetchMock.mock.calls[1][1].headers["x-goog-api-key"]).toBe("paid");
+    expect(testDeps.sleep).not.toHaveBeenCalled();
   });
 
   it("falls back to Groq when every Gemini attempt fails", async () => {
