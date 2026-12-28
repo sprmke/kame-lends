@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const keys = vi.hoisted(() => ({ value: ["k1", "k2"] as string[] }));
 
 vi.mock("./config", () => ({
+  getAnthropicApiKey: () => null,
+  getOpenAiApiKey: () => null,
   getGeminiApiKeys: () => keys.value,
   getGroqApiKey: () => null,
 }));
@@ -12,11 +14,11 @@ import {
   callModelWithTools,
   resetKeyRotationForTests,
   streamModelWithTools,
-  type GeminiContent,
   type TransportDeps,
   type ToolTransportRequest,
 } from "./transport";
 import { AiGatewayError } from "./errors";
+import type { ChatMessage, GeminiPart } from "./tool-messages";
 
 const route = AI_FEATURE_ROUTES.assistant_chat;
 
@@ -34,13 +36,16 @@ function bodyOf(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 function toolRequest(): ToolTransportRequest {
-  const contents: GeminiContent[] = [
-    { role: "user", parts: [{ text: "How much is outstanding?" }] },
+  const messages: ChatMessage[] = [
+    {
+      role: "user",
+      parts: [{ type: "text", text: "How much is outstanding?" }],
+    },
   ];
   return {
     route,
     system: "system",
-    contents,
+    messages,
     tools: [
       {
         name: "get_loan",
@@ -51,7 +56,6 @@ function toolRequest(): ToolTransportRequest {
         },
       },
     ],
-    toolMode: "AUTO",
     deadlineMs: 30_000,
   };
 }
@@ -104,12 +108,12 @@ describe("callModelWithTools", () => {
     const result = await callModelWithTools(toolRequest(), deps(fetchMock));
 
     expect(result.text).toBe("");
-    expect(result.parts[0].thoughtSignature).toBe("sig-1");
-    expect(result.parts[1].functionCall).toEqual({
-      id: "call-1",
-      name: "get_loan",
-      args: { loanId: 1 },
+    expect((result.message.native?.data as GeminiPart[])[0]).toMatchObject({
+      thoughtSignature: "sig-1",
     });
+    expect(result.calls).toEqual([
+      { id: "call-1", name: "get_loan", args: { loanId: 1 } },
+    ]);
     expect(result.usage).toEqual({ inputTokens: 21, outputTokens: 11 });
     expect(result.finishReason).toBe("STOP");
 
@@ -150,7 +154,7 @@ describe("callModelWithTools", () => {
     }) as unknown as typeof fetch;
 
     const result = await callModelWithTools(toolRequest(), deps(fetchMock));
-    expect(result.parts.length).toBe(2);
+    expect(result.calls).toHaveLength(1);
     expect(urls.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -284,7 +288,7 @@ describe("streamModelWithTools", () => {
 
     const deltas: string[] = [];
     const result = await streamModelWithTools(
-      { ...toolRequest(), tools: undefined, toolMode: undefined },
+      { ...toolRequest(), tools: undefined },
       {
         onDelta: (delta) => {
           deltas.push(delta.text);
@@ -294,9 +298,11 @@ describe("streamModelWithTools", () => {
     );
 
     expect(deltas.join("")).toBe("The balance is ");
-    expect(result.text).toBe("The balance is ");
-    expect(result.parts[0].thoughtSignature).toBe("sig-2");
-    expect(result.parts[1].functionCall?.name).toBe("get_loan");
+    expect(result.text).toBe("The balance is");
+    expect((result.message.native?.data as GeminiPart[])[0]).toMatchObject({
+      thoughtSignature: "sig-2",
+    });
+    expect(result.calls[0]).toMatchObject({ id: "call-2", name: "get_loan" });
     expect(result.usage).toEqual({ inputTokens: 30, outputTokens: 14 });
     expect(result.finishReason).toBe("STOP");
   });

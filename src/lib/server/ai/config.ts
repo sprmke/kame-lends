@@ -1,5 +1,10 @@
 import { readEnv } from "$lib/server/read-env";
-import { AI_FEATURES, type AiFeature, type AiProvider } from "./features";
+import {
+  AI_FEATURES,
+  resolveFeatureRoute,
+  type AiFeature,
+  type AiProvider,
+} from "./features";
 
 /**
  * AI env config. Keys never leave this module and `transport.ts`.
@@ -68,8 +73,15 @@ export function isAiConfigured(): boolean {
   return getConfiguredProviders().length > 0;
 }
 
+/**
+ * The tool loop runs on the providers of the resolved `assistant_chat` chain
+ * (so `AI_ASSISTANT_PROVIDER_ORDER` counts); Groq has no tool adapter.
+ */
 export function isAssistantConfigured(): boolean {
-  return getGeminiApiKeys().length > 0;
+  const configured = getConfiguredProviders();
+  return resolveFeatureRoute("assistant_chat").chain.some(
+    (step) => step.provider !== "groq" && configured.includes(step.provider),
+  );
 }
 
 export function isAiKillSwitchOn(): boolean {
