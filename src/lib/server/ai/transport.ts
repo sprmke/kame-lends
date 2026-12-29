@@ -246,7 +246,7 @@ function keyDeadlines(
   const reserve = provider === "gemini" && keyCount > 1;
   const free =
     reserve && getGeminiPaidApiKey()
-      ? providerDeadline(deadline, 1, now)
+      ? Math.max(deadline - LATER_PROVIDER_RESERVE_MS, now)
       : deadline;
   return Array.from({ length: keyCount }, (_, k) =>
     k < keyCount - 1 ? free : deadline,

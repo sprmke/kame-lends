@@ -216,6 +216,22 @@ describe("transport.callModel", () => {
     expect((last as Record<string, string>)["x-goog-api-key"]).toBe("paid");
   });
 
+  it("skips the free keys when only the paid key's share is left", async () => {
+    process.env.GEMINI_API_KEYS = "free-a";
+    process.env.GEMINI_API_KEY = "paid";
+    const fetchMock = vi.fn().mockResolvedValue(geminiOk("{}"));
+
+    await callModel(
+      { ...request, route: { ...route, deadlineMs: 6_000 } },
+      makeDeps(fetchMock),
+    );
+
+    const tried = fetchMock.mock.calls.map(
+      (call) => call[1].headers["x-goog-api-key"],
+    );
+    expect(tried).toEqual(["paid"]);
+  });
+
   it("moves to the next key on a 429 without waiting", async () => {
     process.env.GEMINI_API_KEYS = "free-a";
     process.env.GEMINI_API_KEY = "paid";
