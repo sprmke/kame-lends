@@ -18,7 +18,6 @@ import {
   MAX_PINS,
 } from "$lib/assistant/types";
 import { todayKey } from "$lib/dates/business-date";
-import { estimateCostUsd, resolveFeatureRoute } from "../features";
 import { assertFeatureEnabled } from "../client";
 import { isAiGatewayError, type AiErrorCode } from "../errors";
 import { getAssistantLimits, isAssistantRolloutAllowed } from "../config";
@@ -530,6 +529,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
   const runAttempt = async (
     facts: FactStore,
     suffix?: string,
+    carry?: LoopResult,
   ): Promise<{ loop: LoopResult; ctx: ToolContext }> => {
     const ctx = createToolContext({
       userId: input.userId,
@@ -558,6 +558,8 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
       tokenCeiling: limits.tokenCeiling,
       deadlineAt,
       signal: input.signal,
+      preferProvider: carry?.provider,
+      avoidProviders: carry?.failedProviders,
       onPhase: (phase) => input.emit({ type: "phase", phase }),
       onToolStart: (step) =>
         input.emit({
@@ -607,10 +609,20 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnOutput> {
           "; ",
         )}). Write the answer again using only {{fN}} tokens for every number. Do not type digits.`;
       facts = new FactStore();
-      const retry = await runAttempt(facts, violationNote);
+      const retry = await runAttempt(facts, violationNote, attempt.loop);
       modelMs = [...modelMs, ...retry.loop.modelMs];
       toolMs = [...toolMs, ...retry.loop.toolMs];
-      attempt = retry;
+      const first = attempt.loop;
+      attempt = {
+        ...retry,
+        loop: {
+          ...retry.loop,
+          tokensIn: first.tokensIn + retry.loop.tokensIn,
+          tokensOut: first.tokensOut + retry.loop.tokensOut,
+          costUsd: first.costUsd + retry.loop.costUsd,
+          fallbackUsed: first.fallbackUsed || retry.loop.fallbackUsed,
+        },
+      };
       verify = verifyAnswer({
         text: retry.loop.text,
         facts,
@@ -753,11 +765,7 @@ async function persist(
     violations: string[];
   },
 ): Promise<void> {
-  const route = resolveFeatureRoute("assistant_chat");
-  const cost = estimateCostUsd(route, "gemini", {
-    inputTokens: args.loop.tokensIn,
-    outputTokens: args.loop.tokensOut,
-  });
+  const cost = args.loop.costUsd;
   const totalMs = Date.now() - args.startedAt;
 
   await updateMessage(args.messageId, input.userId, {
@@ -797,7 +805,7 @@ async function persist(
   await recordAiUsage({
     userId: input.userId,
     feature: "assistant_chat",
-    provider: "gemini",
+    provider: args.loop.provider,
     model: args.loop.model,
     promptId: ASSISTANT_SYSTEM_PROMPT.id,
     promptVersion: ASSISTANT_SYSTEM_PROMPT.version,
@@ -807,7 +815,7 @@ async function persist(
     latencyMs: totalMs,
     status: "success",
     errorCode: null,
-    fallbackUsed: false,
+    fallbackUsed: args.loop.fallbackUsed,
     cacheHit: false,
     conversationId: args.conversationId,
     messageId: args.messageId,

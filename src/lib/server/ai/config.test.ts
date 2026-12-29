@@ -29,6 +29,7 @@ const MANAGED = [
   "AI_DISABLED_TOOLS",
   "AI_DAILY_CALLS_PER_USER",
   "AI_ASSISTANT_ROLLOUT",
+  "AI_ASSISTANT_PROVIDER_ORDER",
   "AI_ASSISTANT_DAILY_TURNS_PER_USER",
   "AI_DAILY_COST_USD_PER_USER",
   "AI_ASSISTANT_TURN_TOKEN_CEILING",
@@ -149,15 +150,36 @@ describe("configured providers", () => {
     },
   );
 
-  it("turns receipts on with only a Claude or OpenAI key, assistant stays Gemini-only", () => {
+  it("turns the assistant on with only a Claude, OpenAI or Gemini key", () => {
     process.env.ANTHROPIC_API_KEY = "a";
+    expect(getAiStatus("admin")).toMatchObject({
+      enabled: true,
+      features: { receipt_extraction: true, assistant_chat: true },
+    });
+    delete process.env.ANTHROPIC_API_KEY;
+    process.env.OPENAI_API_KEY = "o";
+    expect(isAssistantConfigured()).toBe(true);
+    delete process.env.OPENAI_API_KEY;
+    process.env.GEMINI_API_KEY = "g";
+    expect(isAssistantConfigured()).toBe(true);
+  });
+
+  it("counts only the providers the assistant chain order still lists", () => {
+    process.env.ANTHROPIC_API_KEY = "a";
+    expect(isAssistantConfigured()).toBe(true);
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "gemini";
+    expect(isAssistantConfigured()).toBe(false);
+    process.env.GEMINI_API_KEY = "g";
+    expect(isAssistantConfigured()).toBe(true);
+  });
+
+  it("keeps the assistant off with only a Groq key, which has no tool adapter", () => {
+    process.env.GROQ_API_KEY = "q";
     expect(getAiStatus("admin")).toMatchObject({
       enabled: true,
       features: { receipt_extraction: true, assistant_chat: false },
     });
     expect(isAssistantConfigured()).toBe(false);
-    process.env.GEMINI_API_KEY = "g";
-    expect(getAiStatus("admin").features.assistant_chat).toBe(true);
   });
 });
 

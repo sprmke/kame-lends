@@ -17,13 +17,18 @@ describe("feature routes", () => {
     process.env = { ...original };
   });
 
-  it("orders receipts Claude, OpenAI, Gemini, Groq and keeps the assistant on Gemini", () => {
+  it("orders receipts Claude, OpenAI, Gemini, Groq and the assistant Gemini, Claude, OpenAI", () => {
     expect(
       AI_FEATURE_ROUTES.receipt_extraction.chain.map((s) => s.provider),
     ).toEqual(["anthropic", "openai", "gemini", "groq"]);
     expect(
       AI_FEATURE_ROUTES.assistant_chat.chain.map((s) => s.provider),
-    ).toEqual(["gemini"]);
+    ).toEqual(["gemini", "anthropic", "openai"]);
+    expect(AI_FEATURE_ROUTES.assistant_chat.chain.map((s) => s.model)).toEqual([
+      "gemini-3.8-flash",
+      "claude-sonnet-5-5",
+      "gpt-5.4-mini",
+    ]);
   });
 
   it("uses the default models when no override is set", () => {
@@ -42,6 +47,35 @@ describe("feature routes", () => {
     expect(modelFor(resolveFeatureRoute("assistant_chat"), "gemini")).toBe(
       "gemini-x",
     );
+  });
+
+  it("reorders or trims the assistant chain from AI_ASSISTANT_PROVIDER_ORDER", () => {
+    const providers = () =>
+      resolveFeatureRoute("assistant_chat").chain.map((s) => s.provider);
+    expect(providers()).toEqual(["gemini", "anthropic", "openai"]);
+
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "anthropic, openai ,gemini";
+    expect(providers()).toEqual(["anthropic", "openai", "gemini"]);
+
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "gemini";
+    expect(providers()).toEqual(["gemini"]);
+
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "gemini,gemini,nope,groq";
+    expect(providers()).toEqual(["gemini"]);
+  });
+
+  it("keeps the default order when the list names no provider of the chain", () => {
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "nope, ,groq";
+    expect(
+      resolveFeatureRoute("assistant_chat").chain.map((s) => s.provider),
+    ).toEqual(["gemini", "anthropic", "openai"]);
+  });
+
+  it("leaves receipt scans alone", () => {
+    process.env.AI_ASSISTANT_PROVIDER_ORDER = "gemini";
+    expect(
+      resolveFeatureRoute("receipt_extraction").chain.map((s) => s.provider),
+    ).toEqual(["anthropic", "openai", "gemini", "groq"]);
   });
 
   it("prices usage with the answering provider's step", () => {

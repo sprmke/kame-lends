@@ -6,6 +6,7 @@
 <LegalPage
 	title="Privacy Policy"
 	summary={`How ${APP_NAME} stores and uses the information you and your lending parties provide.`}
+	updated="December 27, 2026"
 >
 	<section>
 		<h2>What we store</h2>
@@ -16,9 +17,20 @@
 			activity needed to keep the record accurate.
 		</p>
 		<p>
-			Receipt scanning is optional. When it is enabled and you upload a receipt, the image and
-			the extracted transfer details are processed by the configured AI provider. The app
-			stores the receipt and the result you choose to save.
+			Receipt scanning is optional. When it is enabled and you upload a receipt, the image, the
+			names of the lenders and the borrower on that loan (so the scan can match them), and the
+			extracted transfer details are processed by an AI provider (Anthropic, OpenAI, Google, or
+			Groq). The app stores the receipt and the result you choose to save.
+		</p>
+		<p>
+			The Ask Kame assistant is also optional. When you ask a question, the app looks up the records
+			you are allowed to see and sends your question and those results, such as borrower and
+			investor names and loan details, to an AI provider (Anthropic, OpenAI, or Google) so it
+			can write the answer. An image you attach to a question is read like a receipt scan, so it
+			can also reach Groq. Follow-up questions also send the recent messages of that conversation
+			and a short summary of your older questions in it. A conversation is deleted about 90
+			days after its last activity, when the cleanup next runs. A chat you delete disappears at
+			once and is removed about a week later, when the cleanup next runs. Conversations are not shared with other users.
 		</p>
 	</section>
 
@@ -46,8 +58,14 @@
 		<p>
 			The app uses infrastructure providers for hosting, database, file storage, email,
 			calendar, messaging, and optional AI processing. Those providers receive only the data
-			needed to perform their part of the service. Production receipt images should use a
-			provider plan that does not train on customer data.
+			needed to perform their part of the service.
+		</p>
+		<p>
+			For AI processing, Anthropic, OpenAI, Google, and Groq act as processors. Groq only
+			handles receipt scans, including images attached to an assistant question, never the
+			question text. Providers are tried in order, and when
+			one fails the next one may receive the same receipt scan or assistant question. Production
+			use should rely on provider plans that do not train on customer data.
 		</p>
 	</section>
 

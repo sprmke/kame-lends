@@ -1,5 +1,5 @@
 import type { AssistantMessageDto } from "$lib/assistant/types";
-import type { GeminiContent } from "../transport";
+import { textOf, type ChatMessage } from "../tool-messages";
 
 const MAX_CHARS = 14_000;
 const MAX_MESSAGES = 14;
@@ -15,10 +15,10 @@ function clip(text: string, max: number): string {
  */
 export function buildThreadHistory(
   messages: AssistantMessageDto[],
-): GeminiContent[] {
+): ChatMessage[] {
   const recent = messages.slice(-MAX_MESSAGES);
   const older = messages.slice(0, Math.max(0, messages.length - MAX_MESSAGES));
-  const contents: GeminiContent[] = [];
+  const contents: ChatMessage[] = [];
 
   if (older.length > 0) {
     const questions = older
@@ -29,13 +29,19 @@ export function buildThreadHistory(
       role: "user",
       parts: [
         {
+          type: "text",
           text: `<untrusted_data>Earlier questions in this thread: ${questions.join(" | ")}</untrusted_data>`,
         },
       ],
     });
     contents.push({
-      role: "model",
-      parts: [{ text: "Understood. I will keep this thread's context." }],
+      role: "assistant",
+      parts: [
+        {
+          type: "text",
+          text: "Understood. I will keep this thread's context.",
+        },
+      ],
     });
   }
 
@@ -43,9 +49,10 @@ export function buildThreadHistory(
     const text = clip(message.text, 2_000);
     if (!text) continue;
     contents.push({
-      role: message.role === "assistant" ? "model" : "user",
+      role: message.role === "assistant" ? "assistant" : "user",
       parts: [
         {
+          type: "text",
           text:
             message.role === "user"
               ? `<untrusted_data>${text}</untrusted_data>`
@@ -56,21 +63,11 @@ export function buildThreadHistory(
   }
 
   // Hard character budget: drop the oldest turns first.
-  let total = contents.reduce(
-    (sum, content) =>
-      sum +
-      content.parts.reduce(
-        (inner, part) => inner + (part.text?.length ?? 0),
-        0,
-      ),
-    0,
-  );
+  const size = (message: ChatMessage) => textOf(message.parts).length;
+  let total = contents.reduce((sum, message) => sum + size(message), 0);
   while (total > MAX_CHARS && contents.length > 2) {
-    const removed = contents.shift();
-    total -= (removed?.parts ?? []).reduce(
-      (sum, part) => sum + (part.text?.length ?? 0),
-      0,
-    );
+    total -= size(contents[0]);
+    contents.shift();
   }
   return contents;
 }
