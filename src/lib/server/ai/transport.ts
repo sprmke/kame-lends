@@ -348,9 +348,18 @@ async function withRetries<T>(
         if (!lastError.retryable) break;
         if (lastError.kind === "rate_limited" && k < keys.length - 1) break;
         if (attempt < attempts - 1) {
-          await deps.sleep(
-            backoffDelayMs(attempt, lastError.retryAfter, deps.random),
+          const wait = backoffDelayMs(
+            attempt,
+            lastError.retryAfter,
+            deps.random,
           );
+          if (
+            deadlines[k] < options.deadline &&
+            deps.now() + wait >= deadlines[k]
+          ) {
+            break;
+          }
+          await deps.sleep(wait);
         }
       }
     }
@@ -811,11 +820,10 @@ async function streamOnce(
         signal,
       });
     } catch {
+      clearTimeout(slowTimer);
       lastError = new AttemptError(signal.aborted ? "timeout" : "network");
       if (lastError.retryable && k < plan.keys.length - 1) continue;
       throw lastError;
-    } finally {
-      clearTimeout(slowTimer);
     }
 
     if (!response.ok) {
@@ -825,6 +833,7 @@ async function streamOnce(
         response.status,
         response.headers?.get?.("retry-after") ?? null,
       );
+      clearTimeout(slowTimer);
       if (
         (lastError.kind === "auth" || lastError.kind === "rate_limited") &&
         k < plan.keys.length - 1
@@ -833,6 +842,7 @@ async function streamOnce(
       }
       throw lastError;
     }
+    clearTimeout(slowTimer);
     if (!response.body) throw new AttemptError("empty");
 
     const reader = plan.reader();
