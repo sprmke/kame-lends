@@ -236,6 +236,23 @@ function keyOrder(provider: AiProvider, keys: string[]): string[] {
   ];
 }
 
+/** When the paid key is waiting, the free keys share a deadline that leaves it time. */
+function keyDeadlines(
+  provider: AiProvider,
+  keyCount: number,
+  deadline: number,
+  now: number,
+): number[] {
+  const reserve = provider === "gemini" && keyCount > 1;
+  const free =
+    reserve && getGeminiPaidApiKey()
+      ? providerDeadline(deadline, 1, now)
+      : deadline;
+  return Array.from({ length: keyCount }, (_, k) =>
+    k < keyCount - 1 ? free : deadline,
+  );
+}
+
 export interface HttpCall {
   url: string;
   headers: Record<string, string>;
@@ -294,14 +311,25 @@ async function withRetries<T>(
   deps: TransportDeps,
 ): Promise<T> {
   const ordered = keyOrder(provider, keys);
+  const deadlines = keyDeadlines(
+    provider,
+    keys.length,
+    options.deadline,
+    deps.now(),
+  );
   const attempts = ATTEMPTS_PER_KEY[provider];
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
     const key = ordered[k];
     for (let attempt = 0; attempt < attempts; attempt += 1) {
-      const remaining = options.deadline - deps.now();
-      if (remaining <= 1_000) throw new AttemptError("timeout");
+      const remaining = deadlines[k] - deps.now();
+      if (remaining <= 1_000) {
+        if (deadlines[k] === options.deadline) {
+          throw new AttemptError("timeout");
+        }
+        break;
+      }
       if (options.signal?.aborted) throw new AttemptError("network");
       try {
         const body = await attemptJson(
@@ -744,18 +772,34 @@ async function streamOnce(
 ): Promise<ToolTurn> {
   const { provider } = plan.step;
   const ordered = keyOrder(provider, plan.keys);
+  const deadlines = keyDeadlines(
+    provider,
+    plan.keys.length,
+    options.deadline,
+    deps.now(),
+  );
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < plan.keys.length; k += 1) {
     const key = ordered[k];
     const remaining = options.deadline - deps.now();
     if (remaining <= 1_000) throw new AttemptError("timeout");
+    const headerBudget = deadlines[k] - deps.now();
+    if (headerBudget <= 1_000) continue;
     if (options.signal?.aborted) throw new AttemptError("network");
 
     const timeout = AbortSignal.timeout(Math.min(options.timeoutMs, remaining));
-    const signal = options.signal
-      ? AbortSignal.any([options.signal, timeout])
-      : timeout;
+    // A free key must answer in its share; the reply itself may run longer.
+    const slowKey = new AbortController();
+    const slowTimer =
+      deadlines[k] < options.deadline
+        ? setTimeout(() => slowKey.abort(), headerBudget)
+        : undefined;
+    const signal = AbortSignal.any([
+      timeout,
+      slowKey.signal,
+      ...(options.signal ? [options.signal] : []),
+    ]);
     const call = plan.call(key, true);
 
     let response: Response;
@@ -770,6 +814,8 @@ async function streamOnce(
       lastError = new AttemptError(signal.aborted ? "timeout" : "network");
       if (lastError.retryable && k < plan.keys.length - 1) continue;
       throw lastError;
+    } finally {
+      clearTimeout(slowTimer);
     }
 
     if (!response.ok) {

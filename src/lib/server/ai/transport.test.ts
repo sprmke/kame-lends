@@ -195,6 +195,27 @@ describe("transport.callModel", () => {
     expect(tried).toEqual(["free-a", "free-b", "paid"]);
   });
 
+  it("keeps time for the paid key when free keys answer slowly", async () => {
+    process.env.GEMINI_API_KEYS = "free-a,free-b,free-c,free-d";
+    process.env.GEMINI_API_KEY = "paid";
+    let clock = 0;
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string>;
+      if (headers["x-goog-api-key"] === "paid") return geminiOk("{}");
+      clock += 16_500;
+      return httpError(429);
+    });
+
+    const result = await callModel(request, {
+      ...makeDeps(fetchMock),
+      now: () => clock,
+    });
+
+    expect(result.provider).toBe("gemini");
+    const last = fetchMock.mock.calls.at(-1)?.[1].headers;
+    expect((last as Record<string, string>)["x-goog-api-key"]).toBe("paid");
+  });
+
   it("moves to the next key on a 429 without waiting", async () => {
     process.env.GEMINI_API_KEYS = "free-a";
     process.env.GEMINI_API_KEY = "paid";
