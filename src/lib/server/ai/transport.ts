@@ -775,6 +775,16 @@ function parseSseBlock(block: string): unknown | null {
  * One streaming request against one provider, rotating keys before the first
  * byte. Deltas go to `sink` as they arrive; the reader rebuilds the full reply.
  */
+/** True for a Gemini stream event that carries a tool call. */
+function hasToolCall(event: unknown): boolean {
+  const reply = event as {
+    candidates?: { content?: { parts?: { functionCall?: unknown }[] } }[];
+  };
+  return Boolean(
+    reply.candidates?.[0]?.content?.parts?.some((part) => part.functionCall),
+  );
+}
+
 async function streamOnce(
   plan: ToolPlan,
   sink: StreamSink,
@@ -842,6 +852,7 @@ async function streamOnce(
       if (
         (lastError.kind === "auth" ||
           lastError.kind === "rate_limited" ||
+          lastError.kind === "server" ||
           lastError.kind === "timeout") &&
         k < plan.keys.length - 1
       ) {
@@ -864,10 +875,7 @@ async function streamOnce(
       const event = parseSseBlock(block);
       if (!event) return;
       const delta = reader.push(event);
-      if (
-        !usable &&
-        (delta || JSON.stringify(event).includes('"functionCall"'))
-      ) {
+      if (!usable && (delta || hasToolCall(event))) {
         usable = true;
         clearTimeout(slowTimer);
       }

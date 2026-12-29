@@ -351,7 +351,7 @@ describe("streamModelWithTools", () => {
       },
     ) as unknown as typeof fetch;
     const result = await streamModelWithTools(
-      { ...toolRequest(), deadlineMs: 7_200 },
+      { ...toolRequest(), deadlineMs: 8_000 },
       { onDelta: () => undefined },
       deps(fetchMock),
     );
@@ -373,6 +373,24 @@ describe("streamModelWithTools", () => {
 
     expect(tried).toEqual(["free", "paid"]);
     expect(result.text).toBe("The balance is");
+  });
+
+  it("moves to the next key on a 503 or a stream that breaks early", async () => {
+    const broken = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.error(new Error("reset"));
+          },
+        }),
+        { status: 200 },
+      );
+    for (const free of [() => new Response("{}", { status: 503 }), broken]) {
+      resetKeyRotationForTests();
+      const { tried, result } = await streamWithSlowFreeKey(free);
+      expect(tried).toEqual(["free", "paid"]);
+      expect(result.text).toBe("The balance is");
+    }
   });
 
   it("does not read a cut-off 400 body as a bad request", async () => {
