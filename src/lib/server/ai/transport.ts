@@ -283,6 +283,8 @@ async function attemptJson(
   }
 
   const body = await response.json().catch(() => null);
+  // A body cut off by the deadline reads as empty; it must not pass for a 400.
+  if (body === null && signal.aborted) throw new AttemptError("timeout");
   if (!response.ok) {
     throw new AttemptError(
       classifyStatus(provider, response.status, body),
@@ -828,31 +830,47 @@ async function streamOnce(
 
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      lastError = new AttemptError(
-        classifyStatus(provider, response.status, body),
-        response.status,
-        response.headers?.get?.("retry-after") ?? null,
-      );
       clearTimeout(slowTimer);
+      lastError =
+        body === null && signal.aborted
+          ? new AttemptError("timeout")
+          : new AttemptError(
+              classifyStatus(provider, response.status, body),
+              response.status,
+              response.headers?.get?.("retry-after") ?? null,
+            );
       if (
-        (lastError.kind === "auth" || lastError.kind === "rate_limited") &&
+        (lastError.kind === "auth" ||
+          lastError.kind === "rate_limited" ||
+          lastError.kind === "timeout") &&
         k < plan.keys.length - 1
       ) {
         continue;
       }
       throw lastError;
     }
-    clearTimeout(slowTimer);
-    if (!response.body) throw new AttemptError("empty");
+    if (!response.body) {
+      clearTimeout(slowTimer);
+      throw new AttemptError("empty");
+    }
 
     const reader = plan.reader();
     const decoder = new TextDecoder();
     const stream = response.body.getReader();
     let buffer = "";
+    // Until text or a tool call arrives, the free key is still on its share.
+    let usable = false;
     const consume = async (block: string) => {
       const event = parseSseBlock(block);
       if (!event) return;
       const delta = reader.push(event);
+      if (
+        !usable &&
+        (delta || JSON.stringify(event).includes('"functionCall"'))
+      ) {
+        usable = true;
+        clearTimeout(slowTimer);
+      }
       if (delta) await sink.onDelta(delta);
     };
 
@@ -875,7 +893,15 @@ async function streamOnce(
       if (buffer.trim()) await consume(buffer);
     } catch (error) {
       await stream.cancel().catch(() => undefined);
-      throw error instanceof AttemptError ? error : new AttemptError("network");
+      if (error instanceof AttemptError) throw error;
+      lastError = new AttemptError(signal.aborted ? "timeout" : "network");
+      // Nothing reached the sink yet, so the next key can still answer.
+      if (!usable && !options.signal?.aborted && k < plan.keys.length - 1) {
+        continue;
+      }
+      throw lastError;
+    } finally {
+      clearTimeout(slowTimer);
     }
     return reader.finish();
   }

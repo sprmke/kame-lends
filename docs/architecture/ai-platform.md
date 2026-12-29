@@ -36,7 +36,7 @@ Each feature has an ordered **provider chain** in `features.ts`. A provider with
 
 ## Retry and fallback rules
 
-Gemini and Groq keep their retry: one retry on the same key, then the next key. A 429 skips that retry and moves straight to the next key when one is left, so rate-limited free keys do not use up the time the paid Gemini key needs. Claude and OpenAI have one key and get one attempt; the chain moves on at once.
+Gemini and Groq keep their retry: one retry on the same key, then the next key. A 429 skips that retry and moves straight to the next key when one is left, so rate-limited free keys do not use up the time the paid Gemini key needs. When a paid key is set, the free keys also share a deadline that leaves it 6 s, and with about 7 s or less left they are skipped. On a stream, a free key stays on that share until text or a tool call arrives. Claude and OpenAI have one key and get one attempt; the chain moves on at once.
 
 | Failure                                                                                                 | Action                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
