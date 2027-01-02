@@ -32,7 +32,7 @@ push / merge → main
 
 Locally: `bun run ci:quality`.
 
-Concurrency group `cd-main` with `cancel-in-progress: false` so a mid-migration run is never cancelled by a newer push.
+Concurrency group `cd-<ref>` (`cd-refs/heads/main` for production) with `cancel-in-progress: false`: `main` runs go one at a time and a mid-migration run is never cancelled by a newer push. A manual run from another branch gets its own group, so it cannot replace a pending `main` run. GitHub ignores case in group names, so a branch that differs from `main` only in case (`Main`) would still share the queue.
 
 ### Before push
 
