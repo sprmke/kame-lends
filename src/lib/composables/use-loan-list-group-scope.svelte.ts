@@ -1,5 +1,6 @@
 import { page } from "$app/state";
 import { goto } from "$app/navigation";
+import { addressBarUrl } from "$lib/address-bar-url";
 import type { GroupChipSelection } from "$lib/components/groups/types";
 import { SHOW_GROUPS_UI } from "$lib/feature-flags";
 import {
@@ -62,7 +63,7 @@ export function createLoanListGroupScope(options: Options) {
   });
 
   function setGroupSelection(value: GroupChipSelection) {
-    const url = new URL(page.url);
+    const url = addressBarUrl(page.url);
     const param = groupSelectionToParam(value);
     if (param) url.searchParams.set("group", param);
     else url.searchParams.delete("group");

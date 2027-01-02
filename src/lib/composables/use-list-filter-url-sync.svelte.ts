@@ -1,3 +1,4 @@
+import { addressBarUrl } from "$lib/address-bar-url";
 import { replaceStateWhenRouterReady } from "$lib/replace-state-when-ready";
 import { untrack } from "svelte";
 import {
@@ -10,7 +11,6 @@ import {
   writeRememberedListFilters,
   type ListFilterValues,
 } from "$lib/list-filter-persistence";
-import type { Page } from "@sveltejs/kit";
 
 type Options = {
   /** Stable id for localStorage (usually pathname or pathname + tab). */
@@ -19,7 +19,10 @@ type Options = {
   keys: readonly string[];
 };
 
-export function createListFilterUrlSync(getPage: () => Page, options: Options) {
+export function createListFilterUrlSync(
+  getPage: () => { url: URL; state: App.PageState },
+  options: Options,
+) {
   const { keys } = options;
   const resolveScope = () =>
     typeof options.scope === "function" ? options.scope() : options.scope;
@@ -27,16 +30,8 @@ export function createListFilterUrlSync(getPage: () => Page, options: Options) {
   let applyingExternal = false;
   let lastWatchedSearch: string | null = null;
 
-  /** Prefer the browser URL on client so reads match the address bar during replaceState. */
-  function filterSourceUrl(): URL {
-    if (typeof window !== "undefined") {
-      return new URL(window.location.href);
-    }
-    return getPage().url;
-  }
-
   function readMergedFromLocation(): ListFilterValues {
-    const url = filterSourceUrl();
+    const url = addressBarUrl(getPage().url);
     const fromUrl = readUrlListFilters(url.searchParams, keys);
     const remembered = readRememberedListFilters(resolveScope());
     return mergeListFilterSources(fromUrl, remembered, keys);
@@ -57,7 +52,7 @@ export function createListFilterUrlSync(getPage: () => Page, options: Options) {
       applyingExternal = false;
     }
     syncUrlAndStorage(snapshot, { replaceIfDifferent: true });
-    lastWatchedSearch = filterSourceUrl().search;
+    lastWatchedSearch = addressBarUrl(getPage().url).search;
   }
 
   /** Persist current filter snapshot to URL + localStorage. */
@@ -73,7 +68,7 @@ export function createListFilterUrlSync(getPage: () => Page, options: Options) {
     const compact = compactListFilterValues(values);
     writeRememberedListFilters(resolveScope(), compact);
 
-    const current = getPage().url;
+    const current = addressBarUrl(getPage().url);
     const fromUrl = readUrlListFilters(current.searchParams, keys);
     if (
       opts.replaceIfDifferent &&
@@ -91,7 +86,7 @@ export function createListFilterUrlSync(getPage: () => Page, options: Options) {
   /** Re-apply when the user navigates with back/forward. */
   function watch(apply: (values: ListFilterValues) => ListFilterValues): void {
     if (!hydrated) return;
-    const url = filterSourceUrl();
+    const url = addressBarUrl(getPage().url);
     const kitSearch = getPage().url.search;
     if (kitSearch !== url.search) return;
     if (url.search === lastWatchedSearch) return;
