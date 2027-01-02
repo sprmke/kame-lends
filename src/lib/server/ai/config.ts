@@ -11,7 +11,7 @@ import {
  *
  * - `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (optional, tried first; a missing key
  *   drops the provider from the chain)
- * - `GEMINI_API_KEYS` (comma list, rotated) or `GEMINI_API_KEY`
+ * - `GEMINI_API_KEYS` (free pool, comma list, rotated), then the paid `GEMINI_API_KEY`
  * - `GROQ_API_KEY` (optional fallback)
  * - `AI_ENABLED=false` kill switch (default: on when any key exists)
  * - `AI_DISABLED_FEATURES` comma list of feature ids
@@ -36,16 +36,22 @@ function isTruthy(value: string | undefined): boolean {
   return value !== undefined && /^(1|true|on|yes)$/i.test(value);
 }
 
+function getGeminiKeyPool(): string[] {
+  return (readEnv("GEMINI_API_KEYS") ?? "")
+    .split(",")
+    .map((key) => key.trim())
+    .filter(Boolean);
+}
+
+export function getGeminiPaidApiKey(): string | null {
+  return readEnv("GEMINI_API_KEY")?.trim() || null;
+}
+
+/** Free pool keys first, then the paid key once, last. */
 export function getGeminiApiKeys(): string[] {
-  const multi = readEnv("GEMINI_API_KEYS");
-  if (multi) {
-    return multi
-      .split(",")
-      .map((key) => key.trim())
-      .filter(Boolean);
-  }
-  const single = readEnv("GEMINI_API_KEY");
-  return single ? [single] : [];
+  const paid = getGeminiPaidApiKey();
+  const pool = getGeminiKeyPool().filter((key) => key !== paid);
+  return paid ? [...pool, paid] : pool;
 }
 
 export function getGroqApiKey(): string | null {

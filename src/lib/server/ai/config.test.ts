@@ -13,6 +13,7 @@ import {
   getDailyCallLimit,
   getDisabledFeatures,
   getDisabledTools,
+  getGeminiApiKeys,
   isAssistantRolloutAllowed,
   isAiKillSwitchOn,
 } from "./config";
@@ -218,5 +219,27 @@ describe("assistant limits", () => {
     expect(limits.dailyTurns).toBe(0);
     expect(limits.dailyCostUsd).toBe(0);
     expect(getDailyCallLimit()).toBe(0);
+  });
+});
+
+describe("Gemini keys", () => {
+  it("puts the paid key after the free pool", () => {
+    process.env.GEMINI_API_KEYS = "free-a, free-b";
+    process.env.GEMINI_API_KEY = "paid";
+    expect(getGeminiApiKeys()).toEqual(["free-a", "free-b", "paid"]);
+  });
+
+  it("moves a paid key that is also in the pool to the end, once", () => {
+    process.env.GEMINI_API_KEYS = "paid,free-a";
+    process.env.GEMINI_API_KEY = "paid";
+    expect(getGeminiApiKeys()).toEqual(["free-a", "paid"]);
+  });
+
+  it("uses either source alone", () => {
+    process.env.GEMINI_API_KEY = "paid";
+    expect(getGeminiApiKeys()).toEqual(["paid"]);
+    delete process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEYS = "free-a";
+    expect(getGeminiApiKeys()).toEqual(["free-a"]);
   });
 });

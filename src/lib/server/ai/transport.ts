@@ -10,6 +10,7 @@ import { AttemptError, toNumber, type FailureKind } from "./attempt-error";
 import {
   getAnthropicApiKey,
   getGeminiApiKeys,
+  getGeminiPaidApiKey,
   getGroqApiKey,
   getOpenAiApiKey,
 } from "./config";
@@ -222,6 +223,36 @@ function nextKeyStartIndex(provider: AiProvider, keyCount: number): number {
   return start;
 }
 
+/** Keys in try order: the free keys rotated, then the paid Gemini key last. */
+function keyOrder(provider: AiProvider, keys: string[]): string[] {
+  const paid = provider === "gemini" ? getGeminiPaidApiKey() : null;
+  const rotating = paid && keys.at(-1) === paid ? keys.slice(0, -1) : keys;
+  if (rotating.length === 0) return keys;
+  const start = nextKeyStartIndex(provider, rotating.length);
+  return [
+    ...rotating.slice(start),
+    ...rotating.slice(0, start),
+    ...keys.slice(rotating.length),
+  ];
+}
+
+/** When the paid key is waiting, the free keys share a deadline that leaves it time. */
+function keyDeadlines(
+  provider: AiProvider,
+  keyCount: number,
+  deadline: number,
+  now: number,
+): number[] {
+  const reserve = provider === "gemini" && keyCount > 1;
+  const free =
+    reserve && getGeminiPaidApiKey()
+      ? Math.max(deadline - LATER_PROVIDER_RESERVE_MS, now)
+      : deadline;
+  return Array.from({ length: keyCount }, (_, k) =>
+    k < keyCount - 1 ? free : deadline,
+  );
+}
+
 export interface HttpCall {
   url: string;
   headers: Record<string, string>;
@@ -252,6 +283,8 @@ async function attemptJson(
   }
 
   const body = await response.json().catch(() => null);
+  // A body cut off by the deadline reads as empty; it must not pass for a 400.
+  if (body === null && signal.aborted) throw new AttemptError("timeout");
   if (!response.ok) {
     throw new AttemptError(
       classifyStatus(provider, response.status, body),
@@ -279,15 +312,26 @@ async function withRetries<T>(
   },
   deps: TransportDeps,
 ): Promise<T> {
-  const start = nextKeyStartIndex(provider, keys.length);
+  const ordered = keyOrder(provider, keys);
+  const deadlines = keyDeadlines(
+    provider,
+    keys.length,
+    options.deadline,
+    deps.now(),
+  );
   const attempts = ATTEMPTS_PER_KEY[provider];
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < keys.length; k += 1) {
-    const key = keys[(start + k) % keys.length];
+    const key = ordered[k];
     for (let attempt = 0; attempt < attempts; attempt += 1) {
-      const remaining = options.deadline - deps.now();
-      if (remaining <= 1_000) throw new AttemptError("timeout");
+      const remaining = deadlines[k] - deps.now();
+      if (remaining <= 1_000) {
+        if (deadlines[k] === options.deadline) {
+          throw new AttemptError("timeout");
+        }
+        break;
+      }
       if (options.signal?.aborted) throw new AttemptError("network");
       try {
         const body = await attemptJson(
@@ -304,10 +348,20 @@ async function withRetries<T>(
         if (lastError.usage) options.onWastedUsage?.(lastError.usage);
         if (lastError.kind === "bad_request") throw lastError;
         if (!lastError.retryable) break;
+        if (lastError.kind === "rate_limited" && k < keys.length - 1) break;
         if (attempt < attempts - 1) {
-          await deps.sleep(
-            backoffDelayMs(attempt, lastError.retryAfter, deps.random),
+          const wait = backoffDelayMs(
+            attempt,
+            lastError.retryAfter,
+            deps.random,
           );
+          if (
+            deadlines[k] < options.deadline &&
+            deps.now() + wait >= deadlines[k]
+          ) {
+            break;
+          }
+          await deps.sleep(wait);
         }
       }
     }
@@ -721,6 +775,16 @@ function parseSseBlock(block: string): unknown | null {
  * One streaming request against one provider, rotating keys before the first
  * byte. Deltas go to `sink` as they arrive; the reader rebuilds the full reply.
  */
+/** True for a Gemini stream event that carries a tool call. */
+function hasToolCall(event: unknown): boolean {
+  const reply = event as {
+    candidates?: { content?: { parts?: { functionCall?: unknown }[] } }[];
+  };
+  return Boolean(
+    reply.candidates?.[0]?.content?.parts?.some((part) => part.functionCall),
+  );
+}
+
 async function streamOnce(
   plan: ToolPlan,
   sink: StreamSink,
@@ -728,19 +792,35 @@ async function streamOnce(
   deps: TransportDeps,
 ): Promise<ToolTurn> {
   const { provider } = plan.step;
-  const start = nextKeyStartIndex(provider, plan.keys.length);
+  const ordered = keyOrder(provider, plan.keys);
+  const deadlines = keyDeadlines(
+    provider,
+    plan.keys.length,
+    options.deadline,
+    deps.now(),
+  );
   let lastError: AttemptError = new AttemptError("server");
 
   for (let k = 0; k < plan.keys.length; k += 1) {
-    const key = plan.keys[(start + k) % plan.keys.length];
+    const key = ordered[k];
     const remaining = options.deadline - deps.now();
     if (remaining <= 1_000) throw new AttemptError("timeout");
+    const headerBudget = deadlines[k] - deps.now();
+    if (headerBudget <= 1_000) continue;
     if (options.signal?.aborted) throw new AttemptError("network");
 
     const timeout = AbortSignal.timeout(Math.min(options.timeoutMs, remaining));
-    const signal = options.signal
-      ? AbortSignal.any([options.signal, timeout])
-      : timeout;
+    // A free key must answer in its share; the reply itself may run longer.
+    const slowKey = new AbortController();
+    const slowTimer =
+      deadlines[k] < options.deadline
+        ? setTimeout(() => slowKey.abort(), headerBudget)
+        : undefined;
+    const signal = AbortSignal.any([
+      timeout,
+      slowKey.signal,
+      ...(options.signal ? [options.signal] : []),
+    ]);
     const call = plan.call(key, true);
 
     let response: Response;
@@ -752,6 +832,7 @@ async function streamOnce(
         signal,
       });
     } catch {
+      clearTimeout(slowTimer);
       lastError = new AttemptError(signal.aborted ? "timeout" : "network");
       if (lastError.retryable && k < plan.keys.length - 1) continue;
       throw lastError;
@@ -759,29 +840,45 @@ async function streamOnce(
 
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      lastError = new AttemptError(
-        classifyStatus(provider, response.status, body),
-        response.status,
-        response.headers?.get?.("retry-after") ?? null,
-      );
+      clearTimeout(slowTimer);
+      lastError =
+        body === null && signal.aborted
+          ? new AttemptError("timeout")
+          : new AttemptError(
+              classifyStatus(provider, response.status, body),
+              response.status,
+              response.headers?.get?.("retry-after") ?? null,
+            );
       if (
-        (lastError.kind === "auth" || lastError.kind === "rate_limited") &&
+        (lastError.kind === "auth" ||
+          lastError.kind === "rate_limited" ||
+          lastError.kind === "server" ||
+          lastError.kind === "timeout") &&
         k < plan.keys.length - 1
       ) {
         continue;
       }
       throw lastError;
     }
-    if (!response.body) throw new AttemptError("empty");
+    if (!response.body) {
+      clearTimeout(slowTimer);
+      throw new AttemptError("empty");
+    }
 
     const reader = plan.reader();
     const decoder = new TextDecoder();
     const stream = response.body.getReader();
     let buffer = "";
+    // Until text or a tool call arrives, the free key is still on its share.
+    let usable = false;
     const consume = async (block: string) => {
       const event = parseSseBlock(block);
       if (!event) return;
       const delta = reader.push(event);
+      if (!usable && (delta || hasToolCall(event))) {
+        usable = true;
+        clearTimeout(slowTimer);
+      }
       if (delta) await sink.onDelta(delta);
     };
 
@@ -804,7 +901,15 @@ async function streamOnce(
       if (buffer.trim()) await consume(buffer);
     } catch (error) {
       await stream.cancel().catch(() => undefined);
-      throw error instanceof AttemptError ? error : new AttemptError("network");
+      if (error instanceof AttemptError) throw error;
+      lastError = new AttemptError(signal.aborted ? "timeout" : "network");
+      // Nothing reached the sink yet, so the next key can still answer.
+      if (!usable && !options.signal?.aborted && k < plan.keys.length - 1) {
+        continue;
+      }
+      throw lastError;
+    } finally {
+      clearTimeout(slowTimer);
     }
     return reader.finish();
   }

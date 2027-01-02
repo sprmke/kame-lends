@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const keys = vi.hoisted(() => ({ value: ["k1", "k2"] as string[] }));
+const keys = vi.hoisted(() => ({
+  value: ["k1", "k2"] as string[],
+  paid: null as string | null,
+}));
 
 vi.mock("./config", () => ({
   getAnthropicApiKey: () => null,
   getOpenAiApiKey: () => null,
   getGeminiApiKeys: () => keys.value,
+  getGeminiPaidApiKey: () => keys.paid,
   getGroqApiKey: () => null,
 }));
 
@@ -89,6 +93,7 @@ function toolReply() {
 
 beforeEach(() => {
   keys.value = ["k1", "k2"];
+  keys.paid = null;
   resetKeyRotationForTests();
 });
 
@@ -156,6 +161,25 @@ describe("callModelWithTools", () => {
     const result = await callModelWithTools(toolRequest(), deps(fetchMock));
     expect(result.calls).toHaveLength(1);
     expect(urls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("starts every call on a free key and tries the paid key last", async () => {
+    keys.value = ["k1", "k2", "paid"];
+    keys.paid = "paid";
+    const used: string[] = [];
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        used.push((init?.headers as Record<string, string>)["x-goog-api-key"]);
+        if (used.length >= 5) {
+          return new Response(JSON.stringify(toolReply()), { status: 200 });
+        }
+        return new Response("rate limited", { status: 429 });
+      },
+    ) as unknown as typeof fetch;
+
+    await callModelWithTools(toolRequest(), deps(fetchMock)).catch(() => {});
+    await callModelWithTools(toolRequest(), deps(fetchMock));
+    expect(used).toEqual(["k1", "k2", "paid", "paid", "k2"]);
   });
 
   it("rotates on an auth failure and then succeeds", async () => {
@@ -305,6 +329,105 @@ describe("streamModelWithTools", () => {
     expect(result.calls[0]).toMatchObject({ id: "call-2", name: "get_loan" });
     expect(result.usage).toEqual({ inputTokens: 30, outputTokens: 14 });
     expect(result.finishReason).toBe("STOP");
+  });
+
+  const answer = () =>
+    sseBody(events.map((event) => `data: ${JSON.stringify(event)}\n\n`));
+  const keyOf = (init?: RequestInit) =>
+    new Headers(init?.headers).get("x-goog-api-key");
+  const untilAbort = (signal: AbortSignal, fail: (error: Error) => void) =>
+    signal.addEventListener("abort", () => fail(new Error("aborted")));
+
+  async function streamWithSlowFreeKey(
+    slow: (signal: AbortSignal) => Response,
+  ) {
+    keys.value = ["free", "paid"];
+    keys.paid = "paid";
+    const tried: (string | null)[] = [];
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        tried.push(keyOf(init));
+        return keyOf(init) === "paid" ? answer() : slow(init!.signal!);
+      },
+    ) as unknown as typeof fetch;
+    const result = await streamModelWithTools(
+      { ...toolRequest(), deadlineMs: 8_000 },
+      { onDelta: () => undefined },
+      deps(fetchMock),
+    );
+    return { tried, result };
+  }
+
+  it("moves to the paid key when a free stream stalls after its headers", async () => {
+    const { tried, result } = await streamWithSlowFreeKey(
+      (signal) =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              untilAbort(signal, (error) => controller.error(error));
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+
+    expect(tried).toEqual(["free", "paid"]);
+    expect(result.text).toBe("The balance is");
+  });
+
+  it("moves to the next key on a 503 or a stream that breaks early", async () => {
+    const broken = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.error(new Error("reset"));
+          },
+        }),
+        { status: 200 },
+      );
+    for (const free of [() => new Response("{}", { status: 503 }), broken]) {
+      resetKeyRotationForTests();
+      const { tried, result } = await streamWithSlowFreeKey(free);
+      expect(tried).toEqual(["free", "paid"]);
+      expect(result.text).toBe("The balance is");
+    }
+  });
+
+  it("does not read a cut-off 400 body as a bad request", async () => {
+    const { tried } = await streamWithSlowFreeKey(
+      (signal) =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              untilAbort(signal, (error) => controller.error(error));
+            },
+          }),
+          { status: 400 },
+        ),
+    );
+
+    expect(tried).toEqual(["free", "paid"]);
+  });
+
+  it("goes straight to the paid key with 6.5 seconds left", async () => {
+    keys.value = ["free", "paid"];
+    keys.paid = "paid";
+    const tried: (string | null)[] = [];
+    const reply = (stream: boolean) =>
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        tried.push(keyOf(init));
+        return stream ? answer() : new Response(JSON.stringify(toolReply()));
+      }) as unknown as typeof fetch;
+    const request = { ...toolRequest(), deadlineMs: 6_500 };
+
+    await streamModelWithTools(
+      request,
+      { onDelta: () => undefined },
+      deps(reply(true)),
+    );
+    await callModelWithTools(request, deps(reply(false)));
+
+    expect(tried).toEqual(["paid", "paid"]);
   });
 
   it("throws not_configured without a key", async () => {

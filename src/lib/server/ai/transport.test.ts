@@ -173,6 +173,80 @@ describe("transport.callModel", () => {
     );
   });
 
+  it("rotates only the free keys and tries the paid key last", async () => {
+    process.env.GEMINI_API_KEYS = "free-a,free-b";
+    process.env.GEMINI_API_KEY = "paid";
+    const ok = vi.fn().mockResolvedValue(geminiOk("{}"));
+    for (let i = 0; i < 4; i += 1) await callModel(request, makeDeps(ok));
+    const firstKeys = ok.mock.calls.map(
+      (call) => call[1].headers["x-goog-api-key"],
+    );
+    expect(firstKeys).toEqual(["free-a", "free-b", "free-a", "free-b"]);
+
+    const limited = vi
+      .fn()
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValue(geminiOk("{}"));
+    await callModel(request, makeDeps(limited));
+    const tried = limited.mock.calls.map(
+      (call) => call[1].headers["x-goog-api-key"],
+    );
+    expect(tried).toEqual(["free-a", "free-b", "paid"]);
+  });
+
+  it("keeps time for the paid key when free keys answer slowly", async () => {
+    process.env.GEMINI_API_KEYS = "free-a,free-b,free-c,free-d";
+    process.env.GEMINI_API_KEY = "paid";
+    let clock = 0;
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const headers = init.headers as Record<string, string>;
+      if (headers["x-goog-api-key"] === "paid") return geminiOk("{}");
+      clock += 16_500;
+      return httpError(429);
+    });
+
+    const result = await callModel(request, {
+      ...makeDeps(fetchMock),
+      now: () => clock,
+    });
+
+    expect(result.provider).toBe("gemini");
+    const last = fetchMock.mock.calls.at(-1)?.[1].headers;
+    expect((last as Record<string, string>)["x-goog-api-key"]).toBe("paid");
+  });
+
+  it("skips the free keys when only the paid key's share is left", async () => {
+    process.env.GEMINI_API_KEYS = "free-a";
+    process.env.GEMINI_API_KEY = "paid";
+    const fetchMock = vi.fn().mockResolvedValue(geminiOk("{}"));
+
+    await callModel(
+      { ...request, route: { ...route, deadlineMs: 6_000 } },
+      makeDeps(fetchMock),
+    );
+
+    const tried = fetchMock.mock.calls.map(
+      (call) => call[1].headers["x-goog-api-key"],
+    );
+    expect(tried).toEqual(["paid"]);
+  });
+
+  it("moves to the next key on a 429 without waiting", async () => {
+    process.env.GEMINI_API_KEYS = "free-a";
+    process.env.GEMINI_API_KEY = "paid";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(httpError(429))
+      .mockResolvedValue(geminiOk("{}"));
+    const testDeps = makeDeps(fetchMock);
+
+    await callModel(request, testDeps);
+
+    expect(fetchMock.mock.calls[1][1].headers["x-goog-api-key"]).toBe("paid");
+    expect(testDeps.sleep).not.toHaveBeenCalled();
+  });
+
   it("falls back to Groq when every Gemini attempt fails", async () => {
     process.env.GEMINI_API_KEY = "gem-key";
     process.env.GROQ_API_KEY = "groq-key";
