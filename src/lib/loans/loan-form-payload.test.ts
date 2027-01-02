@@ -154,7 +154,7 @@ describe("loan form payload", () => {
 describe("loan form validation", () => {
   const base = {
     loanName: "Toyota Vios",
-    dueDate: "2026-12-31",
+    dueDate: `${new Date().getFullYear() + 2}-12-31`,
     borrowerId: "1",
     selectedInvestors: [allocation()],
   };
